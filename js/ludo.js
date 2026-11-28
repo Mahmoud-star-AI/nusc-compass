@@ -1716,8 +1716,8 @@
   function hideInviteBanner() { if (banner && !invites.length) banner.hidden = true; }
   function paintBanner() {
     if (!banner) return;
-    // Games page only, and only while he is on the Ludo home screen
-    if (!invites.length || location.hash !== "#games" || L.screen !== "home") { banner.hidden = true; return; }
+    // Any page of the site, except while he is already inside a game screen
+    if (!invites.length || L.screen !== "home") { banner.hidden = true; return; }
     const inv = invites[0];
     banner.hidden = false;
     if (inv.host_photo) PH[inv.host_student_id] = inv.host_photo;
