@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NUSC Compass — Sign In</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=24" />
+</head>
+<body>
+  <!-- BACKGROUND PHOTO: replace assets/campus.jpg to change it -->
+  <div class="background-layer" aria-hidden="true"></div>
+  <div class="background-overlay" aria-hidden="true"></div>
+
+  <main class="page">
+    <section class="auth-panel">
+      <div class="auth-card">
+
+        <!-- Official NUSC emblem (assets/emblem.png) -->
+        <div class="emblem" aria-hidden="true">
+          <img src="assets/emblem.png" alt="" />
+        </div>
+
+        <!-- ============ SIGN IN ============ -->
+        <div class="view" id="view-login">
+          <header class="auth-header">
+            <h2>Sign in</h2>
+            <p>Enter your national ID and password to continue.</p>
+          </header>
+
+          <form id="form-login" novalidate>
+            <div class="field">
+              <label for="login-nid">National ID number</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9h4M6 13h7M6 17h9"/><path d="M15 9h3v3h-3z"/></svg>
+                <input id="login-nid" name="nationalId" type="text" inputmode="numeric"
+                       autocomplete="username" placeholder="14-digit national ID" maxlength="14" />
+              </div>
+              <small class="error" data-error-for="login-nid"></small>
+            </div>
+
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <input id="login-password" name="password" type="password"
+                       autocomplete="current-password" placeholder="Enter Password" />
+                <button type="button" class="toggle-pass" data-target="login-password" aria-label="Show password">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <small class="error" data-error-for="login-password"></small>
+            </div>
+
+            <div class="form-row">
+              <label class="checkbox">
+                <input type="checkbox" id="remember" checked />
+                <span>Remember me</span>
+              </label>
+              <button type="button" class="link" data-goto="forgot">Forgot password?</button>
+            </div>
+
+            <button type="submit" class="btn-primary">Sign in</button>
+          </form>
+
+          <p class="switch">First time here?
+            <button type="button" class="link" data-goto="signup">Create your account</button>
+          </p>
+        </div>
+
+        <!-- ============ LOCKED OUT ============ -->
+        <div class="view hidden" id="view-locked">
+          <div class="lock-icon">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          </div>
+          <header class="auth-header center">
+            <h2>Account locked</h2>
+            <p>Too many wrong passwords. You can sign in again when the timer ends.</p>
+          </header>
+          <div class="lock-timer" id="lock-timer">59:59</div>
+          <p class="lock-note">The timer keeps running even if you close this page. Forgot the password? <button type="button" class="link" data-goto="forgot">Reset it</button> instead.</p>
+        </div>
+
+        <!-- ============ SIGN UP ============ -->
+        <div class="view hidden" id="view-signup">
+          <header class="auth-header">
+            <h2>Create your account</h2>
+            <p>For enrolled students. Your data is verified against university records.</p>
+          </header>
+
+          <form id="form-signup" novalidate>
+            <div class="field">
+              <label for="su-name">Full name</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+                <input id="su-name" type="text" autocomplete="name" placeholder="As written on your national ID" />
+              </div>
+              <small class="error" data-error-for="su-name"></small>
+            </div>
+
+            <div class="field">
+              <label for="su-nid">National ID number</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9h4M6 13h7M6 17h9"/><path d="M15 9h3v3h-3z"/></svg>
+                <input id="su-nid" type="text" inputmode="numeric" placeholder="14-digit national ID" maxlength="14" />
+              </div>
+              <small class="hint">Used once to verify your identity. Never shared.</small>
+              <small class="error" data-error-for="su-nid"></small>
+            </div>
+
+            <div class="field">
+              <label for="su-phone">Mobile number</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+                <input id="su-phone" type="tel" inputmode="numeric" placeholder="e.g. 01006343457" maxlength="11" />
+              </div>
+              <small class="error" data-error-for="su-phone"></small>
+            </div>
+
+            <div class="field">
+              <label for="su-email">Gmail address</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg>
+                <input id="su-email" type="email" autocomplete="email" placeholder="name@gmail.com" />
+              </div>
+              <small class="hint">We'll email you a confirmation code.</small>
+              <small class="error" data-error-for="su-email"></small>
+            </div>
+
+            <div class="field">
+              <label for="su-password">Create password</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <input id="su-password" type="password" autocomplete="new-password" placeholder="At least 8 characters" />
+                <button type="button" class="toggle-pass" data-target="su-password" aria-label="Show password">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <div class="strength" aria-hidden="true">
+                <div class="strength-bar"><span id="strength-fill"></span></div>
+                <small id="strength-label">Password strength</small>
+              </div>
+              <small class="error" data-error-for="su-password"></small>
+            </div>
+
+            <div class="field">
+              <label for="su-confirm">Confirm password</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <input id="su-confirm" type="password" autocomplete="new-password" placeholder="Repeat it" />
+                <button type="button" class="toggle-pass" data-target="su-confirm" aria-label="Show password">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <small class="error" data-error-for="su-confirm"></small>
+            </div>
+
+            <button type="submit" class="btn-primary">Create account</button>
+          </form>
+
+          <p class="switch">Already have an account?
+            <button type="button" class="link" data-goto="login">Sign in</button>
+          </p>
+        </div>
+
+        <!-- ============ SIGN UP: EMAIL CONFIRM ============ -->
+        <div class="view hidden" id="view-confirm">
+          <header class="auth-header">
+            <h2>Confirm your Gmail</h2>
+            <p>We sent a 6-digit code to <strong id="confirm-email-label"></strong>.</p>
+          </header>
+
+          <p class="sms-hint">Check your inbox (and the spam folder). The code expires in 10 minutes.</p>
+
+          <form id="form-confirm" novalidate>
+            <div class="field">
+              <label for="cf-code">Confirmation code</label>
+              <input id="cf-code" class="code-input" type="text" inputmode="numeric"
+                     placeholder="––––––" maxlength="6" autocomplete="one-time-code" />
+              <small class="error" data-error-for="cf-code"></small>
+            </div>
+            <button type="submit" class="btn-primary">Confirm &amp; create account</button>
+          </form>
+
+          <p class="switch">Didn't get it?
+            <button type="button" class="link" id="resend-confirm">Resend code</button>
+          </p>
+        </div>
+
+        <!-- ============ FORGOT: STEP 1 (email) ============ -->
+        <div class="view hidden" id="view-forgot">
+          <header class="auth-header">
+            <h2>Reset your password</h2>
+            <p>Enter the Gmail address on your account. We'll email you a verification code.</p>
+          </header>
+
+          <form id="form-forgot" novalidate>
+            <div class="field">
+              <label for="fp-email">Gmail address</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg>
+                <input id="fp-email" type="email" autocomplete="email" placeholder="name@gmail.com" />
+              </div>
+              <small class="error" data-error-for="fp-email"></small>
+            </div>
+            <button type="submit" class="btn-primary">Send code</button>
+          </form>
+
+          <p class="switch">
+            <button type="button" class="link" data-goto="login">← Back to sign in</button>
+          </p>
+        </div>
+
+        <!-- ============ FORGOT: STEP 2 (code) ============ -->
+        <div class="view hidden" id="view-code">
+          <header class="auth-header">
+            <h2>Enter the code</h2>
+            <p>We sent a 6-digit code to <strong id="code-target-label"></strong>.</p>
+          </header>
+
+          <p class="sms-hint">Check your inbox (and the spam folder). The code expires in 10 minutes.</p>
+
+          <form id="form-code" novalidate>
+            <div class="field">
+              <label for="fp-code">Verification code</label>
+              <input id="fp-code" class="code-input" type="text" inputmode="numeric"
+                     placeholder="––––––" maxlength="6" autocomplete="one-time-code" />
+              <small class="error" data-error-for="fp-code"></small>
+            </div>
+            <button type="submit" class="btn-primary">Verify</button>
+          </form>
+
+          <p class="switch">Didn't get it?
+            <button type="button" class="link" id="resend-code">Resend code</button>
+          </p>
+        </div>
+
+        <!-- ============ FORGOT: STEP 3 (new password) ============ -->
+        <div class="view hidden" id="view-newpass">
+          <header class="auth-header">
+            <h2>Set a new password</h2>
+            <p>Choose a strong password you don't use anywhere else.</p>
+          </header>
+
+          <form id="form-newpass" novalidate>
+            <div class="field">
+              <label for="np-password">New password</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <input id="np-password" type="password" autocomplete="new-password" placeholder="At least 8 characters" />
+                <button type="button" class="toggle-pass" data-target="np-password" aria-label="Show password">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <small class="error" data-error-for="np-password"></small>
+            </div>
+            <div class="field">
+              <label for="np-confirm">Confirm password</label>
+              <div class="input-wrap">
+                <svg class="icon-left" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <input id="np-confirm" type="password" autocomplete="new-password" placeholder="Repeat it" />
+              </div>
+              <small class="error" data-error-for="np-confirm"></small>
+            </div>
+            <button type="submit" class="btn-primary">Save password</button>
+          </form>
+        </div>
+
+        <!-- ============ SUCCESS ============ -->
+        <div class="view hidden" id="view-success">
+          <div class="success-icon">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <header class="auth-header center">
+            <h2 id="success-title">You're in</h2>
+            <p id="success-text">Signed in successfully.</p>
+          </header>
+          <button type="button" class="btn-primary" data-goto="login">Back to sign in</button>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="js/supabase.js?v=24"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="js/email.js?v=24"></script>
+  <script src="js/app.js?v=24"></script>
+</body>
+</html>
