@@ -1603,3 +1603,9 @@ body[data-view="lf"] .view-lf { display: block; position: relative; height: calc
   .lx-tabs { margin-left: 0; }
   .lx-kv { grid-template-columns: 100px 1fr; }
 }
+/* v117: static pre-blurred background (no live blur, smoother scrolling) + answer choices */
+.lx-bgi { display: none; }
+.lx-bg { background: #0c1a2e url(../assets/lf-bg.jpg?v=117) center / cover no-repeat; }
+.lx-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.lx-q .lx-chip { cursor: pointer; }
+.lx-ov { display: none; }

@@ -1,5 +1,5 @@
 "use strict";
-/* Lost & Found (v116). Two tabs, finder-written questions, hidden ID/wallet photos, map pins, claim by answers, private chat. All data comes from the lf_* RPCs. */
+/* Lost & Found (v117). Two tabs, system questions with choices, finder question in chat, hidden ID/wallet photos, map pins, claim by answers, private chat. All data comes from the lf_* RPCs. */
 (() => {
   const root = document.getElementById("lf-root");
   if (!root || !session || !session.session_token) return;
@@ -14,7 +14,7 @@
   const LOCK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const PIN = (c) => '<svg viewBox="0 0 40 52" width="40" height="52"><path d="M20 51 C20 51 4 32 4 20 A16 16 0 0 1 36 20 C36 32 20 51 20 51Z" fill="' + (c || "#e5484d") + '" stroke="#fff" stroke-width="3"/><circle cx="20" cy="20" r="6.5" fill="#fff"/></svg>';
 
-  let tab = "found", view = "feed", cat = "all", qtext = "", placeF = "all", items = [], curPost = null, curClaim = null, timers = {}, PH = {}, phBusy = {}, nitems = [], nbadge = 0;
+  let feedSig = "", tab = "found", view = "feed", cat = "all", qtext = "", placeF = "all", items = [], curPost = null, curClaim = null, timers = {}, PH = {}, phBusy = {}, nitems = [], nbadge = 0;
   const cairoToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
   const addDays = (iso, d) => { const t = new Date(iso + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
   const nearest = (x, y) => { let b = null, bd = 1e12; (MD.places || []).forEach((p) => { const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y); if (d < bd) { bd = d; b = p; } }); return b ? b.name : "Campus"; };
@@ -56,12 +56,12 @@
     chips.innerHTML = [["all", "All"]].concat(CATS.map((c) => [c[0], c[1]])).map((c) => '<span class="lx-chip' + (cat === c[0] ? " on" : "") + '" data-c="' + c[0] + '">' + c[1] + "</span>").join("");
     chips.querySelectorAll(".lx-chip").forEach((c) => (c.onclick = () => { cat = c.dataset.c; chips.querySelectorAll(".lx-chip").forEach((x) => x.classList.toggle("on", x.dataset.c === cat)); drawGrid(); }));
     document.getElementById("lx-q").oninput = (e) => { qtext = e.target.value; drawGrid(); };
-    pollFeed(); timers.feed = setInterval(() => active() && view === "feed" && pollFeed(), 20000);
+    feedSig = ""; pollFeed(); timers.feed = setInterval(() => active() && view === "feed" && pollFeed(), 20000);
   }
   async function pollFeed() {
     let r; try { r = await call("lf_list", { p_kind: tab }); } catch (e) { r = null; }
     if (view !== "feed" || !r || r.error) { if (r && r.error === "no_session") toast("Please sign in again", 3000, true); return; }
-    items = r.items || [];
+    items = r.items || []; const fsig = JSON.stringify(items.map((i) => [i.id, i.status, i.maybe, i.has_photo, i.hidden])); if (fsig === feedSig && document.getElementById("lx-grid") && document.getElementById("lx-grid").children.length) return; feedSig = fsig;
     const sel = document.getElementById("lx-pl"); if (!sel) return;
     const names = {}; items.forEach((i) => { names[nearest(i.pin_x, i.pin_y)] = 1; });
     sel.innerHTML = '<option value="all">All places</option>' + Object.keys(names).sort().map((n) => '<option value="' + esc(n) + '"' + (placeF === n ? " selected" : "") + ">" + esc(n) + "</option>").join("");
@@ -131,58 +131,67 @@
     let p; try { p = await call("lf_detail", { p_post: curPost }); } catch (e) { p = null; }
     if (view !== "detail") return;
     if (!p || p.error) { if (banned(p)) return; toast(p && p.error === "gone" ? "This post is closed" : "Could not open it", 2500, true); return go("feed"); }
-    const hid = p.hidden && !p.mine && !(p.claim && p.claim.ok);
-    const wm = p.where_mode === "security" ? "Left at security" + (p.where_note ? ": " + esc(p.where_note) : "") : p.where_mode === "other" ? "Left at: " + esc(p.where_note || "") : p.where_mode === "with_me" ? "With the finder. Handover arranged in the app chat" : "";
+    const cl = p.claim || {}, verified = cl.ok && cl.fq_state === "ok";
+    const hid = p.hidden && !p.mine && !verified;
+    const wm = p.where_mode === "security" ? "Left at security" + (p.where_note ? ": " + esc(p.where_note) : "") : p.where_mode === "other" ? "Left at: " + esc(p.where_note || "") : p.where_mode === "with_me" ? "With the finder" : "";
     const lab = nearest(p.pin_x, p.pin_y);
-    const kvs = [["Category", esc(CAT[p.category] ? CAT[p.category][1] : "")], [p.kind === "found" ? "Found on" : "Lost on", esc(dfmt(p.event_date))], [p.kind === "found" ? "Found near" : "Lost near", esc(lab) + " (see map)"]];
+    const kvs = [["Category", esc(CAT[p.category] ? CAT[p.category][1] : "")], [p.kind === "found" ? "Found on" : "Lost on", esc(dfmt(p.event_date))], [p.kind === "found" ? "Found near" : "Lost near", esc(lab)]];
     if (wm) kvs.push(["Item is now", wm]); if (p.descr) kvs.push(["Details", esc(p.descr)]); kvs.push(["Posted by", esc(p.owner_name || "Student")]);
     let acts = "", info = "";
     if (p.mine) {
-      acts = '<button class="lx-btn" id="lx-ret">Mark as returned</button><button class="lx-btn red" id="lx-del">Delete post</button>';
-      info = p.chats && p.chats.length ? '<div class="lx-sec">Chats</div><div class="lx-row">' + p.chats.map((c) => '<button class="lx-btn ghost" data-cl="' + c.claim_id + '">Chat with ' + esc(c.name || "student") + "</button>").join("") + "</div>" : '<p>' + (p.kind === "found" ? "When someone answers your questions correctly, a private chat opens here." : "When someone says they found it, a private chat opens here.") + "</p>";
-    } else if (p.claim && p.claim.ok) {
+      acts = '<button class="lx-btn" id="lx-ret">Mark as returned</button>' + (p.has_photo ? '<button class="lx-btn ghost" id="lx-rmph">Remove photo</button>' : "") + '<button class="lx-btn red" id="lx-del">Delete post</button>';
+      if (p.old_format) info = "<p>This post uses the old format and cannot be claimed. Delete it and post again.</p>";
+      else if (p.chats && p.chats.length) info = '<div class="lx-sec">Chats</div><div class="lx-row">' + p.chats.map((c) => '<button class="lx-btn ghost" data-cl="' + c.claim_id + '">' + (c.fq_state === "sent" ? "Check answer from " : "Chat with ") + esc(c.name || "student") + "</button>").join("") + "</div>";
+    } else if (cl.ok) {
       acts = '<button class="lx-btn" id="lx-chat">Open chat</button>';
+    } else if (cl.blocked) {
+      info = "<p>Your answer was not accepted for this item.</p>";
     } else if (p.kind === "found") {
-      if (p.status !== "open") info = "<p>This item was already claimed.</p>";
-      else if (p.claim && p.claim.locked_seconds > 0) info = '<p class="lx-err">Too many wrong answers. You can try again in <b id="lx-cd">' + fmtLeft(p.claim.locked_seconds) + "</b></p>";
-      else { acts = '<button class="lx-btn" id="lx-claim">This is mine</button>'; info = "<p>To get it back you answer " + p.questions.length + " questions only the owner would know.</p>"; }
+      if (p.old_format) info = "<p>This post cannot be claimed.</p>";
+      else if (p.status !== "open") info = "<p>This item was already claimed.</p>";
+      else if (cl.locked_seconds > 0) info = '<p class="lx-err">Locked. Try again in <b id="lx-cd">' + fmtLeft(cl.locked_seconds) + "</b></p>";
+      else acts = '<button class="lx-btn" id="lx-claim">This is mine</button>';
     } else {
-      acts = '<button class="lx-btn" id="lx-found">I found this</button>'; info = "<p>This opens a private chat with the owner. Do not share phone numbers.</p>";
+      acts = '<button class="lx-btn" id="lx-found">I found this</button>';
     }
     body.innerHTML = '<div class="lx-two"><div class="lx-panel"><div class="lx-row"><button class="lx-btn ghost" id="lx-back">&larr; Back</button><span class="lx-tag ' + (p.kind === "found" ? "g" : "o") + '">' + (p.kind === "found" ? "Found" : "Lost") + '</span><span class="lx-tag">' + esc(left(p.expires_at)) + "</span>" + (p.status === "claimed" ? '<span class="lx-tag o">Claimed</span>' : "") + "</div>" +
       '<div class="lx-ph' + (hid ? " hid" : "") + '" id="lx-ph" style="height:170px;border-radius:16px"><img class="ic" src="' + icon(p.category) + '" alt="" style="width:110px;height:110px">' + (hid ? '<div class="lock">' + LOCK + "Photo hidden for privacy</div>" : "") + "</div>" +
       "<h2>" + esc(p.title) + '</h2><div class="lx-kv">' + kvs.map((k) => "<span>" + k[0] + "</span><div>" + k[1] + "</div>").join("") + "</div>" + info + '<div class="lx-row">' + acts + '</div><div class="lx-err" id="lx-e"></div></div>' +
-      '<div class="lx-panel"><div class="lx-sec">Where it was ' + (p.kind === "found" ? "found" : "lost") + '</div><div class="lx-map big" id="lx-map"></div><p>The pin is on the campus map.</p></div></div>';
+      '<div class="lx-panel"><div class="lx-sec">Where it was ' + (p.kind === "found" ? "found" : "lost") + '</div><div class="lx-map big" id="lx-map"></div></div></div>';
     mapView(document.getElementById("lx-map"), { pin: { x: p.pin_x, y: p.pin_y }, label: lab, zoom: 0.7 });
     if (p.has_photo && !hid) loadPhoto(p.id, document.getElementById("lx-ph"));
     const $ = (id) => document.getElementById(id);
     $("lx-back").onclick = () => go("feed");
     if ($("lx-claim")) $("lx-claim").onclick = () => { curPost = p.id; window._lxq = p; go("claim"); };
-    if ($("lx-chat")) $("lx-chat").onclick = () => go("chat", p.claim.claim_id);
+    if ($("lx-chat")) $("lx-chat").onclick = () => go("chat", cl.claim_id);
     body.querySelectorAll("[data-cl]").forEach((b) => (b.onclick = () => go("chat", +b.dataset.cl)));
     if ($("lx-found")) $("lx-found").onclick = async () => { const b = $("lx-found"); b.disabled = true; const r = await call("lf_contact", { p_post: p.id }); if (banned(r)) { b.disabled = false; return; } if (r && r.ok) go("chat", r.claim_id); else { b.disabled = false; $("lx-e").textContent = "Could not open the chat"; } };
     if ($("lx-ret")) $("lx-ret").onclick = async () => { const r = await call("lf_close", { p_post: p.id }); if (r && r.ok) { toast("Marked as returned", 2200, true); go("feed"); } else $("lx-e").textContent = "Could not update the post"; };
+    if ($("lx-rmph")) $("lx-rmph").onclick = async () => { const b = $("lx-rmph"); b.disabled = true; const r = await call("lf_photo_remove", { p_post: p.id }); if (r && r.ok) { delete PH[p.id]; toast("Photo removed", 2000, true); go("detail", p.id); } else { b.disabled = false; $("lx-e").textContent = "Could not remove the photo"; } };
     if ($("lx-del")) $("lx-del").onclick = async () => { if (!confirm("Delete this post?")) return; const r = await call("lf_delete", { p_post: p.id }); if (r && r.ok) { toast("Post deleted", 2200, true); go("feed"); } else $("lx-e").textContent = "Could not delete the post"; };
-    if ($("lx-cd")) { let s = p.claim.locked_seconds; timers.cd = setInterval(() => { s--; const e = $("lx-cd"); if (!e) return clearInterval(timers.cd); if (s <= 0) { clearInterval(timers.cd); go("detail", p.id); } else e.textContent = fmtLeft(s); }, 1000); }
+    if ($("lx-cd")) { let s = cl.locked_seconds; timers.cd = setInterval(() => { s--; const e = $("lx-cd"); if (!e) return clearInterval(timers.cd); if (s <= 0) { clearInterval(timers.cd); go("detail", p.id); } else e.textContent = fmtLeft(s); }, 1000); }
   }
 
   /* ---------- claim ---------- */
   function renderClaim() {
     const p = window._lxq; if (!p) return go("feed");
-    body.innerHTML = '<div style="display:flex;justify-content:center"><div class="lx-panel" style="width:min(560px,100%)"><div class="lx-row"><button class="lx-btn ghost" id="lx-back">&larr; Back</button><span class="lx-tag g">Found</span></div><h2>Prove it is yours</h2><p>' + esc(p.title) + ", found near " + esc(nearest(p.pin_x, p.pin_y)) + ". Answer the finder's questions. You never see the right answers.</p>" +
-      p.questions.map((q, i) => '<div class="lx-q"><label>Question ' + (i + 1) + "</label><div>" + esc(q.q) + '</div><input class="lx-in" data-a maxlength="60" placeholder="Your answer"></div>').join("") +
-      '<div class="lx-row"><button class="lx-btn" id="lx-send">Send answers</button><span class="lx-hint" id="lx-tries">' + (p.claim ? p.claim.tries_left : 3) + ' tries left. After 3 wrong tries this item is locked for you for 24 hours.</span></div><div class="lx-err" id="lx-e"></div><div class="lx-hint">If your answers match, a private chat with the finder opens.</div></div></div>';
+    const pick = {};
+    body.innerHTML = '<div style="display:flex;justify-content:center"><div class="lx-panel" style="width:min(560px,100%)"><div class="lx-row"><button class="lx-btn ghost" id="lx-back">&larr; Back</button><span class="lx-tag g">Found</span></div><h2>' + esc(p.title) + "</h2>" +
+      p.questions.map((q, i) => '<div class="lx-q"><label>' + esc(q.q) + '</label><div class="lx-opts" data-i="' + i + '">' + (q.opts || []).map((o) => '<span class="lx-chip" data-v="' + esc(o) + '">' + esc(o) + "</span>").join("") + "</div></div>").join("") +
+      '<div class="lx-row"><button class="lx-btn" id="lx-send">Send</button><span class="lx-hint" id="lx-tries">' + (p.claim ? p.claim.tries_left : 3) + ' tries left</span></div><div class="lx-err" id="lx-e"></div></div></div>';
     document.getElementById("lx-back").onclick = () => go("detail", p.id);
+    body.querySelectorAll(".lx-opts").forEach((box) => box.querySelectorAll(".lx-chip").forEach((c) => (c.onclick = () => { pick[box.dataset.i] = c.dataset.v; box.querySelectorAll(".lx-chip").forEach((x) => x.classList.toggle("on", x === c)); })));
     const send = document.getElementById("lx-send");
     send.onclick = async () => {
-      const ans = [...body.querySelectorAll("[data-a]")].map((x) => x.value.trim()); const e = document.getElementById("lx-e");
-      if (ans.some((a) => !a)) { e.className = "lx-err"; e.textContent = "Answer every question"; return; }
+      const e = document.getElementById("lx-e"); e.className = "lx-err";
+      const ans = p.questions.map((q, i) => pick[i]);
+      if (ans.some((a) => !a)) { e.textContent = "Pick an answer for every question"; return; }
       send.disabled = true; let r; try { r = await call("lf_claim", { p_post: p.id, p_answers: ans }); } catch (x) { r = null; } send.disabled = false;
-      if (banned(r)) return; if (!r) { e.className = "lx-err"; e.textContent = "No connection. Try again"; return; }
-      if (r.ok) { toast("Correct. The chat is open", 2600, true); return go("chat", r.claim_id); }
-      e.className = "lx-err";
-      if (r.error === "wrong") { e.textContent = "Not right. " + r.tries_left + (r.tries_left === 1 ? " try left" : " tries left"); document.getElementById("lx-tries").textContent = r.tries_left + (r.tries_left === 1 ? " try left." : " tries left."); }
-      else if (r.error === "locked") { e.textContent = "Too many wrong answers. This item is locked for you for 24 hours"; send.disabled = true; }
+      if (banned(r)) return; if (!r) { e.textContent = "No connection. Try again"; return; }
+      if (r.ok) return go("chat", r.claim_id);
+      if (r.error === "wrong") { e.textContent = "Not right. " + r.tries_left + (r.tries_left === 1 ? " try left" : " tries left"); document.getElementById("lx-tries").textContent = r.tries_left + (r.tries_left === 1 ? " try left" : " tries left"); }
+      else if (r.error === "locked") { e.textContent = "Locked for 24 hours"; send.disabled = true; }
+      else if (r.error === "blocked") e.textContent = "Your answer was not accepted for this item";
       else if (r.error === "taken") e.textContent = "This item was already claimed"; else if (r.error === "gone") e.textContent = "This post is closed"; else e.textContent = "Could not check the answers";
     };
   }
@@ -193,28 +202,39 @@
     fr.onload = () => { const im = new Image(); im.onload = () => { const k = 360 / Math.max(im.width, im.height, 360), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL("image/jpeg", 0.72)); }; im.src = fr.result; };
     fr.readAsDataURL(file);
   }
+  const QS = {
+    phones: [["Colour", ["Black", "White", "Blue", "Red", "Gold", "Silver", "Other"]], ["Case", ["No case", "Clear", "Black", "Coloured", "Other"]], ["Brand", ["iPhone", "Samsung", "Xiaomi", "Oppo", "Huawei", "Other"]]],
+    wallets_cards: [["Colour", ["Black", "White", "Blue", "Red", "Green", "Brown", "Grey", "Other"]], ["What is inside", ["Cards only", "Cash only", "Cards and cash", "ID card", "Other"]], ["Material", ["Leather", "Fabric", "Plastic", "Metal", "Other"]]],
+    keys: [["How many keys", ["1", "2", "3", "4 or more"]], ["Keychain", ["None", "Cartoon", "Metal tag", "Flash drive", "Other"]], ["Type", ["House key", "Car key", "Locker key", "Other"]]],
+    bags: [["Colour", ["Black", "White", "Blue", "Red", "Green", "Brown", "Grey", "Other"]], ["Type", ["Backpack", "Tote", "Pouch", "Laptop bag", "Other"]], ["Anything attached", ["Nothing", "Keychain", "Badge", "Ribbon", "Other"]]],
+    books: [["Subject", ["Math", "Science", "Engineering", "Business", "Language", "Other"]], ["Cover colour", ["Black", "White", "Blue", "Red", "Green", "Brown", "Grey", "Other"]], ["Name written inside", ["Yes", "No"]]],
+    electronics: [["Type", ["Laptop", "Tablet", "Earphones", "Charger", "Power bank", "Other"]], ["Colour", ["Black", "White", "Blue", "Red", "Green", "Brown", "Grey", "Other"]], ["Brand", ["Apple", "Samsung", "Xiaomi", "Anker", "Other"]]],
+    other: [["Colour", ["Black", "White", "Blue", "Red", "Green", "Brown", "Grey", "Other"]], ["Size", ["Small", "Medium", "Large"]], ["Material", ["Plastic", "Metal", "Fabric", "Leather", "Paper", "Other"]]],
+  };
   function renderNew() {
-    const today = cairoToday(); let kind = tab, photo = "", wm = "with_me", nq = 2, mp = null;
+    const today = cairoToday(), kind = tab; let photo = window._lxph || "", wm = window._lxwm || "with_me", mp = window._lxmp || null, ans = window._lxa || {};
     const draw = () => {
-      body.innerHTML = '<div class="lx-two" style="grid-template-columns:1fr 1fr"><div class="lx-panel"><div class="lx-row"><button class="lx-btn ghost" id="lx-back">&larr; Back</button></div><h2>New post</h2><div class="lx-seg" id="lx-kind"><button data-k="lost" class="' + (kind === "lost" ? "on" : "") + '">I lost something</button><button data-k="found" class="' + (kind === "found" ? "on" : "") + '">I found something</button></div>' +
-        '<input class="lx-in" id="lx-title" maxlength="60" placeholder="Item name (for example: blue backpack)" value="' + esc(window._lxt || "") + '"><div class="lx-row"><select class="lx-in" id="lx-cat" style="flex:1"><option value="">Choose a category</option>' + CATS.map((c) => '<option value="' + c[0] + '"' + (window._lxc === c[0] ? " selected" : "") + ">" + c[1] + "</option>").join("") + '</select><input class="lx-in" type="date" id="lx-date" style="flex:1" min="' + addDays(today, -14) + '" max="' + today + '" value="' + (window._lxd || today) + '"></div>' +
-        '<input class="lx-in" id="lx-descr" maxlength="200" placeholder="Details (optional, no phone numbers)" value="' + esc(window._lxe || "") + '">' +
-        '<label class="lx-drop" for="lx-file" id="lx-drop">' + (photo ? '<img src="' + photo + '" alt="">' : "Add a photo (optional)") + '</label><input type="file" id="lx-file" accept="image/*" hidden><div class="lx-hint">ID cards, bank cards and wallets: the photo is hidden from other students automatically.</div>' +
-        (kind === "found" ? '<div class="lx-sec">Where is it now?</div><div class="lx-seg" id="lx-wm"><button data-w="with_me" class="' + (wm === "with_me" ? "on" : "") + '">With me</button><button data-w="security" class="' + (wm === "security" ? "on" : "") + '">At security</button><button data-w="other" class="' + (wm === "other" ? "on" : "") + '">Other place</button></div>' + (wm !== "with_me" ? '<input class="lx-in" id="lx-wn" maxlength="60" placeholder="' + (wm === "security" ? "Which security office or gate? (optional)" : "Where did you leave it?") + '" value="' + esc(window._lxw || "") + '">' : "") : "") +
-        '<div class="lx-hint">You can post 2 times a day. The post closes by itself after 7 days.</div></div>' +
-        '<div class="lx-panel"><div class="lx-sec">Where did you ' + (kind === "found" ? "find" : "lose") + ' it? Tap the map to drop a pin</div><select class="lx-in" id="lx-jump"><option value="">Jump to a place...</option>' + (MD.places || []).map((p, i) => '<option value="' + i + '">' + esc(p.name) + "</option>").join("") + '</select><div class="lx-map" id="lx-map"></div>' +
-        (kind === "found" ? '<div class="lx-sec">Verification questions (2 or 3)</div>' + [1, 2, 3].slice(0, nq).map((n) => '<div class="lx-q"><label>Question ' + n + '</label><input class="lx-in" data-q="' + n + '" maxlength="80" placeholder="A question only the owner can answer" value="' + esc((window._lxqs || {})["q" + n] || "") + '"><input class="lx-in" data-an="' + n + '" maxlength="60" placeholder="Answer (kept private)" value="' + esc((window._lxqs || {})["a" + n] || "") + '"></div>').join("") + (nq < 3 ? '<button class="lx-btn ghost" id="lx-addq" style="width:max-content">+ Add a third question</button>' : "") + '<div class="lx-hint">Only the server sees the answers. They are never shown to anyone.</div>' : "") +
+      const cat = window._lxc || "", qs = QS[cat] || [];
+      body.innerHTML = '<div class="lx-two" style="grid-template-columns:1fr 1fr"><div class="lx-panel"><div class="lx-row"><button class="lx-btn ghost" id="lx-back">&larr; Back</button></div><h2>New ' + kind + " post</h2>" +
+        '<input class="lx-in" id="lx-title" maxlength="60" placeholder="Item name" value="' + esc(window._lxt || "") + '"><div class="lx-row"><select class="lx-in" id="lx-cat" style="flex:1"><option value="">Category</option>' + CATS.map((c) => '<option value="' + c[0] + '"' + (cat === c[0] ? " selected" : "") + ">" + c[1] + "</option>").join("") + '</select><input class="lx-in" type="date" id="lx-date" style="flex:1" min="' + addDays(today, -14) + '" max="' + today + '" value="' + (window._lxd || today) + '"></div>' +
+        '<input class="lx-in" id="lx-descr" maxlength="200" placeholder="Details (optional)" value="' + esc(window._lxe || "") + '">' +
+        (photo ? '<div class="lx-drop" id="lx-drop"><img src="' + photo + '" alt=""></div><button class="lx-btn ghost" id="lx-rmph" style="width:max-content">Remove photo</button>' : '<label class="lx-drop" for="lx-file" id="lx-drop">Add a photo (optional)</label>') + '<input type="file" id="lx-file" accept="image/*" hidden>' +
+        (kind === "found" ? '<div class="lx-sec">Where is it now?</div><div class="lx-seg" id="lx-wm"><button data-w="with_me" class="' + (wm === "with_me" ? "on" : "") + '">With me</button><button data-w="security" class="' + (wm === "security" ? "on" : "") + '">At security</button><button data-w="other" class="' + (wm === "other" ? "on" : "") + '">Other place</button></div>' + (wm !== "with_me" ? '<input class="lx-in" id="lx-wn" maxlength="60" placeholder="' + (wm === "security" ? "Which office or gate? (optional)" : "Where did you leave it?") + '" value="' + esc(window._lxw || "") + '">' : "") : "") + "</div>" +
+        '<div class="lx-panel"><div class="lx-sec">Tap the map to drop a pin</div><select class="lx-in" id="lx-jump"><option value="">Jump to a place...</option>' + (MD.places || []).map((p, i) => '<option value="' + i + '">' + esc(p.name) + "</option>").join("") + '</select><div class="lx-map" id="lx-map"></div>' +
+        (kind === "found" && qs.length ? qs.map((q, i) => '<div class="lx-q"><label>' + q[0] + '</label><div class="lx-opts" data-i="' + i + '">' + q[1].map((o) => '<span class="lx-chip' + (ans[i] === o ? " on" : "") + '" data-v="' + esc(o) + '">' + esc(o) + "</span>").join("") + "</div></div>").join("") + '<div class="lx-q"><label>Your question for the owner</label><input class="lx-in" id="lx-fq" maxlength="120" value="' + esc(window._lxf || "") + '"></div>' : "") +
         '<div class="lx-err" id="lx-e"></div><button class="lx-btn" id="lx-pub">Publish</button></div></div>';
       bind();
     };
-    const keep = () => { const g = (id) => document.getElementById(id); if (g("lx-title")) { window._lxt = g("lx-title").value; window._lxc = g("lx-cat").value; window._lxd = g("lx-date").value; window._lxe = g("lx-descr").value; } if (g("lx-wn")) window._lxw = g("lx-wn").value; const qs = {}; body.querySelectorAll("[data-q]").forEach((x) => (qs["q" + x.dataset.q] = x.value)); body.querySelectorAll("[data-an]").forEach((x) => (qs["a" + x.dataset.an] = x.value)); if (Object.keys(qs).length) window._lxqs = qs; };
+    const keep = () => { const g = (id) => document.getElementById(id); if (g("lx-title")) { window._lxt = g("lx-title").value; window._lxc = g("lx-cat").value; window._lxd = g("lx-date").value; window._lxe = g("lx-descr").value; } if (g("lx-wn")) window._lxw = g("lx-wn").value; if (g("lx-fq")) window._lxf = g("lx-fq").value; window._lxph = photo; window._lxwm = wm; window._lxmp = mp; window._lxa = ans; };
+    const clear = () => { window._lxt = window._lxc = window._lxd = window._lxe = window._lxw = window._lxf = window._lxph = window._lxwm = window._lxmp = window._lxa = null; };
     const bind = () => {
       const g = (id) => document.getElementById(id);
-      g("lx-back").onclick = () => { window._lxt = window._lxc = window._lxd = window._lxe = window._lxw = window._lxqs = null; go("feed"); };
-      g("lx-kind").querySelectorAll("button").forEach((b) => (b.onclick = () => { keep(); kind = b.dataset.k; draw(); }));
-      if (g("lx-wm")) g("lx-wm").querySelectorAll("button").forEach((b) => (b.onclick = () => { keep(); wm = b.dataset.w; draw(); }));
-      if (g("lx-addq")) g("lx-addq").onclick = () => { keep(); nq = 3; draw(); };
-      g("lx-file").onchange = (e) => shrink(e.target.files[0], (u) => { photo = u; g("lx-drop").innerHTML = '<img src="' + u + '" alt="">'; });
+      g("lx-back").onclick = () => { clear(); go("feed"); };
+      g("lx-cat").onchange = () => { keep(); ans = {}; window._lxa = ans; draw(); };
+      if (g("lx-wm")) g("lx-wm").querySelectorAll("button").forEach((b) => (b.onclick = () => { keep(); wm = b.dataset.w; window._lxwm = wm; draw(); }));
+      if (g("lx-rmph")) g("lx-rmph").onclick = () => { photo = ""; keep(); draw(); };
+      g("lx-file").onchange = (e) => shrink(e.target.files[0], (u) => { photo = u; keep(); draw(); });
+      body.querySelectorAll(".lx-opts").forEach((box) => box.querySelectorAll(".lx-chip").forEach((c) => (c.onclick = () => { ans[box.dataset.i] = c.dataset.v; box.querySelectorAll(".lx-chip").forEach((x) => x.classList.toggle("on", x === c)); })));
       const mv = mapView(g("lx-map"), { pick: (p) => { mp = p; g("lx-e").textContent = ""; }, pin: mp, zoom: 0.7 });
       g("lx-jump").onchange = (e) => { const p = (MD.places || [])[+e.target.value]; if (p) { mp = { x: p.x, y: p.y }; mv.setPin(p.x, p.y, 0.8); } };
       g("lx-pub").onclick = async () => {
@@ -222,13 +242,19 @@
         const title = v("lx-title"); if (title.length < 2) return (e.textContent = "Add an item name");
         if (!v("lx-cat")) return (e.textContent = "Choose a category");
         if (!mp) return (e.textContent = "Tap the map to drop a pin");
-        let qs = null; if (kind === "found") { qs = []; for (let n = 1; n <= nq; n++) { const q = body.querySelector('[data-q="' + n + '"]').value.trim(), a = body.querySelector('[data-an="' + n + '"]').value.trim(); if (n <= 2 || q || a) { if (q.length < 3 || !a) return (e.textContent = "Write each question and its answer"); qs.push({ q, a }); } } if (wm === "other" && v("lx-wn").length < 2) return (e.textContent = "Say where you left it"); }
+        let answers = null, fq = null;
+        if (kind === "found") {
+          const qs = QS[v("lx-cat")] || []; answers = qs.map((q, i) => ans[i]);
+          if (answers.some((a) => !a)) return (e.textContent = "Pick an answer for every question");
+          fq = v("lx-fq"); if (fq.length < 3) return (e.textContent = "Write your question for the owner");
+          if (wm === "other" && v("lx-wn").length < 2) return (e.textContent = "Say where you left it");
+        }
         const btn = g("lx-pub"); btn.disabled = true; btn.textContent = "Publishing...";
-        let r; try { r = await call("lf_add", { p_kind: kind, p_title: title, p_category: v("lx-cat"), p_descr: v("lx-descr"), p_photo: photo || null, p_where_mode: kind === "found" ? wm : null, p_where_note: kind === "found" ? v("lx-wn") : null, p_pin_x: mp.x, p_pin_y: mp.y, p_event_date: v("lx-date"), p_questions: qs }); } catch (x) { r = null; }
+        let r; try { r = await call("lf_add2", { p_kind: kind, p_title: title, p_category: v("lx-cat"), p_descr: v("lx-descr"), p_photo: photo || null, p_where_mode: kind === "found" ? wm : null, p_where_note: kind === "found" ? v("lx-wn") : null, p_pin_x: mp.x, p_pin_y: mp.y, p_event_date: v("lx-date"), p_answers: answers, p_fq: fq }); } catch (x) { r = null; }
         btn.disabled = false; btn.textContent = "Publish";
         if (banned(r)) return; if (!r) return (e.textContent = "No connection. Try again");
-        if (r.ok) { window._lxt = window._lxc = window._lxd = window._lxe = window._lxw = window._lxqs = null; toast("Posted", 2200, true); setTab(kind); return go("feed"); }
-        const M = { daily_limit: "You can post 2 times a day. Try again tomorrow", profanity: "That text is not allowed. " + (r.strikes_left != null ? r.strikes_left + " warning(s) left" : ""), phone: "Phone numbers are not allowed", bad_photo: "That photo is too big. Choose a smaller one", bad_title: "Add an item name", bad_date: "Pick a date from the last 14 days", bad_questions: "Write 2 or 3 questions with their answers", bad_where: "Say where the item is now", no_pin: "Tap the map to drop a pin", no_session: "Please sign in again" };
+        if (r.ok) { clear(); toast("Posted", 2200, true); return go("feed"); }
+        const M = { daily_limit: "You can post 2 times a day. Try again tomorrow", profanity: "That text is not allowed. " + (r.strikes_left != null ? r.strikes_left + " warning(s) left" : ""), phone: "Phone numbers are not allowed", bad_photo: "That photo is too big. Choose a smaller one", bad_title: "Add an item name", bad_date: "Pick a date from the last 14 days", bad_questions: "Pick an answer for every question", bad_fq: "Write your question for the owner", bad_where: "Say where the item is now", no_pin: "Tap the map to drop a pin", no_session: "Please sign in again" };
         e.textContent = M[r.error] || "Could not post. Try again";
       };
     };
@@ -237,30 +263,43 @@
 
   /* ---------- chat ---------- */
   function renderChat() {
-    body.innerHTML = '<div style="display:flex;justify-content:center"><div class="lx-panel" style="width:min(640px,100%)"><div class="lx-row"><button class="lx-btn ghost" id="lx-back">&larr; Back</button><b id="lx-ct"></b></div><div class="lx-hint" id="lx-ci"></div><div class="lx-chatfeed" id="lx-cf"></div><div class="lx-compose" id="lx-cp"><input class="lx-in" id="lx-ci2" maxlength="300" placeholder="Write a message (no phone numbers)"><button class="lx-btn" id="lx-cs">Send</button></div><div class="lx-err" id="lx-e"></div></div></div>';
-    const g = (id) => document.getElementById(id); let seen = "", pid = null;
+    body.innerHTML = '<div style="display:flex;justify-content:center"><div class="lx-panel" style="width:min(640px,100%)"><div class="lx-row"><button class="lx-btn ghost" id="lx-back">&larr; Back</button><b id="lx-ct"></b></div><div class="lx-hint" id="lx-ci"></div><div id="lx-fqb"></div><div class="lx-chatfeed" id="lx-cf"></div><div class="lx-compose" id="lx-cp"><input class="lx-in" id="lx-ci2" maxlength="300" placeholder="Message"><button class="lx-btn" id="lx-cs">Send</button></div><div class="lx-err" id="lx-e"></div></div></div>';
+    const g = (id) => document.getElementById(id); let seen = "", pid = null, last = "";
     g("lx-back").onclick = () => (pid ? go("detail", pid) : go("feed"));
+    const verdict = async (ok) => { const bs = g("lx-fqb").querySelectorAll("button"); bs.forEach((b) => (b.disabled = true)); const r = await call("lf_fq_verdict", { p_claim: curClaim, p_ok: ok }); if (!r || !r.ok) { bs.forEach((b) => (b.disabled = false)); g("lx-e").textContent = "Could not save. Try again"; return; } if (ok) { seen = ""; poll(); } else { toast("Chat closed", 2200, true); go("detail", pid); } };
+    const sendFq = async () => { const i = g("lx-fqi"), t = i.value.trim(); if (!t) return; const e = g("lx-e"); e.textContent = ""; const r = await call("lf_fq_answer", { p_claim: curClaim, p_answer: t }); if (banned(r)) return; if (r && r.error === "phone") { e.textContent = "Phone numbers are not allowed"; return; } if (r && r.error === "profanity") { e.textContent = "Not sent. " + r.strikes_left + " warning(s) left"; return; } if (!r || !r.ok) { e.textContent = "Could not send"; return; } seen = ""; poll(); };
     const poll = async () => {
       if (view !== "chat" || !g("lx-cf")) return; let r; try { r = await call("lf_chat", { p_claim: curClaim }); } catch (e) { return; }
-      if (!r || r.error) { if (r && r.error === "no_access") { toast("This chat is not available", 2500, true); go("feed"); } return; }
-      pid = r.post.id; g("lx-ct").textContent = r.post.title + " · " + (r.other_name || "student");
-      g("lx-ci").textContent = r.post.where_mode === "security" ? "Item is left at security" + (r.post.where_note ? ": " + r.post.where_note : "") : r.post.where_mode === "other" ? "Item is at: " + (r.post.where_note || "") : "";
-      const sig = r.msgs.length + ":" + r.closed; if (sig === seen) return; seen = sig;
-      const f = g("lx-cf"); f.innerHTML = r.msgs.length ? "" : '<div class="lx-hint">Say hello and agree where to meet.</div>';
+      if (!r || r.error) { if (r && r.error === "no_access") { toast(last === "sent" ? "Your answer was not accepted" : "This chat is not available", 2500, true); go("feed"); } return; }
+      pid = r.post.id; last = r.fq_state; const mine = r.post.mine;
+      g("lx-ct").textContent = r.post.title + " · " + (r.other_name || "student");
+      g("lx-ci").textContent = r.post.where_mode === "security" ? "At security" + (r.post.where_note ? ": " + r.post.where_note : "") : r.post.where_mode === "other" ? "At: " + (r.post.where_note || "") : "";
+      const sig = r.msgs.length + ":" + r.closed + ":" + r.fq_state + ":" + (r.fq_ans || "").length; if (sig === seen) return; seen = sig;
+      const fb = g("lx-fqb"), f = g("lx-cf"), cp = g("lx-cp");
+      if (r.fq_state !== "ok") {
+        f.style.display = "none"; cp.style.display = "none";
+        if (!mine && r.fq_state === "none") { fb.innerHTML = '<div class="lx-q"><label>Question from the finder</label><div>' + esc(r.fq || "") + '</div><input class="lx-in" id="lx-fqi" maxlength="200" placeholder="Your answer"><button class="lx-btn" id="lx-fqs" style="width:max-content">Send</button></div>'; g("lx-fqs").onclick = sendFq; g("lx-fqi").onkeydown = (e) => { if (e.key === "Enter") sendFq(); }; }
+        else if (!mine) fb.innerHTML = '<div class="lx-q"><label>Question</label><div>' + esc(r.fq || "") + "</div><label>Your answer</label><div>" + esc(r.fq_ans || "") + '</div><div class="lx-hint">Waiting for the finder</div></div>';
+        else if (r.fq_state === "sent") { fb.innerHTML = '<div class="lx-q"><label>Your question</label><div>' + esc(r.fq || "") + "</div><label>Answer from " + esc(r.other_name || "student") + "</label><div>" + esc(r.fq_ans || "") + '</div><div class="lx-row"><button class="lx-btn" id="lx-ok">Correct</button><button class="lx-btn red" id="lx-no">Wrong</button></div></div>'; g("lx-ok").onclick = () => verdict(true); g("lx-no").onclick = () => verdict(false); }
+        else fb.innerHTML = '<div class="lx-q"><label>Your question</label><div>' + esc(r.fq || "") + '</div><div class="lx-hint">Waiting for ' + esc(r.other_name || "student") + " to answer</div></div>";
+        return;
+      }
+      fb.innerHTML = ""; f.style.display = ""; cp.style.display = "";
+      f.innerHTML = r.msgs.length ? "" : '<div class="lx-hint">Say hello</div>';
       r.msgs.forEach((m) => { const d = document.createElement("div"); d.className = "lx-m" + (m.mine ? " me" : ""); d.textContent = m.body; f.appendChild(d); });
-      f.scrollTop = f.scrollHeight; if (r.closed) { g("lx-cp").style.display = "none"; g("lx-e").textContent = "This post was marked as returned. The chat is closed."; }
+      f.scrollTop = f.scrollHeight; if (r.closed) { cp.style.display = "none"; g("lx-e").textContent = "Marked as returned. Chat closed."; }
     };
     const send = async () => {
       const i = g("lx-ci2"), t = i.value.trim(); if (!t) return; const e = g("lx-e"); e.textContent = "";
       const r = await call("lf_say", { p_claim: curClaim, p_body: t }); if (banned(r)) return;
       if (r && r.error === "phone") { e.textContent = "Phone numbers are not allowed in chat"; return; }
-      if (r && r.error === "profanity") { e.textContent = "Message not sent. " + r.strikes_left + " warning(s) left"; return; }
+      if (r && r.error === "profanity") { e.textContent = "Not sent. " + r.strikes_left + " warning(s) left"; return; }
       if (r && r.error === "closed") { e.textContent = "This chat is closed"; return; }
       if (!r || !r.ok) { e.textContent = "Could not send"; return; }
       i.value = ""; poll();
     };
     g("lx-cs").onclick = send; g("lx-ci2").onkeydown = (e) => { if (e.key === "Enter") send(); };
-    poll(); timers.chat = setInterval(() => active() && poll(), 3000);
+    poll(); timers.chat = setInterval(() => active() && poll(), 4000);
   }
 
   /* ---------- bell ---------- */
