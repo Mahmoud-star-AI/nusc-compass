@@ -1771,14 +1771,14 @@
     if (!c) return [];
     const idx = c.items.map((_, i) => i), r = snRng(seed);
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
-    return idx.slice(0, 7).map((i) => c.items[i]);
+    return idx.slice(0, 4).map((i) => c.items[i]);
   }
   function snCards(cat, seed) {
     const its = snItems(cat, seed), n = its.length;
     return '<div class="sn-cards">' + its.map((it, i) => {
       const mid = (n - 1) / 2, d = i - mid;
       const cls = it.t === "p" ? "ph" : it.t === "l" ? "bg lg" : "bg";
-      return '<div class="sn-c" style="transform:rotate(' + (d * 5) + "deg) translateY(" + (Math.abs(d) * 6 + 4) + "px);background:linear-gradient(160deg," + snLight(it.c, .22) + "," + snDarkc(it.c, .38) + ')">' +
+      return '<div class="sn-c" style="transform:rotate(' + (d * 5) + "deg) translateY(" + (Math.abs(d) * 8 + 4) + "px);background:linear-gradient(160deg," + snLight(it.c, .22) + "," + snDarkc(it.c, .38) + ')">' +
         '<img class="' + cls + '" src="assets/snail/' + it.i + '" alt="" draggable="false"><span>' + esc(it.n) + "</span></div>";
     }).join("") + "</div>";
   }
