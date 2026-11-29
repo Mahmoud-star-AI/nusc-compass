@@ -148,7 +148,9 @@
   music.loop = true; music.volume = 0.32;
   const musicS = new Audio("assets/spy-music.mp3");
   musicS.loop = true; musicS.volume = 0.32;
-  function startMusic() { if (L.screen === "board" || L.muted) return; (L.kind === "spy" ? musicS : music).play().catch(() => {}); }
+  const musicN = new Audio("assets/snail-music.mp3");
+  musicN.loop = true; musicN.volume = 0.32;
+  function startMusic() { if (L.screen === "board" || L.muted) return; (L.kind === "spy" ? musicS : L.kind === "snail" ? musicN : music).play().catch(() => {}); }
   const sndStep = new Audio("assets/step.mp3"); sndStep.volume = 0.5;
   const sndWin = new Audio("assets/victory.mp3");
   const sndLose = new Audio("assets/defeat.mp3");
@@ -178,7 +180,7 @@
   }
   const CROWN = '<svg class="crown" width="18" height="18" viewBox="0 0 24 24" fill="#ffd97a"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/></svg>';
   const TROPHY = '<svg class="trophy" width="74" height="74" viewBox="0 0 64 64" fill="none"><path d="M18 8h28v14c0 8-6 14-14 14s-14-6-14-14V8z" fill="#ffd97a" stroke="#e8971f" stroke-width="2"/><path d="M18 12H8c0 9 4 14 11 15M46 12h10c0 9-4 14-11 15" stroke="#e8971f" stroke-width="3" stroke-linecap="round"/><path d="M28 36h8v8h-8z" fill="#e8971f"/><path d="M20 52h24v4H20z" fill="#ffd97a" stroke="#e8971f" stroke-width="2"/><path d="M24 44h16v8H24z" fill="#f0ad3c"/><path d="M32 13l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z" fill="#fff4cf"/></svg>';
-  function stopMusic() { music.pause(); musicS.pause(); try { music.currentTime = 0; musicS.currentTime = 0; } catch {} }
+  function stopMusic() { music.pause(); musicS.pause(); musicN.pause(); try { music.currentTime = 0; musicS.currentTime = 0; musicN.currentTime = 0; } catch {} }
   function playDiceSound() {
     if (L.muted) return;
     try { sndDice.currentTime = 0; } catch {}
@@ -186,7 +188,7 @@
   }
   function toggleMute() {
     L.muted = !L.muted;
-    if (L.muted) { music.pause(); musicS.pause(); } else startMusic();
+    if (L.muted) { music.pause(); musicS.pause(); musicN.pause(); } else startMusic();
     card.querySelectorAll(".lf-mute").forEach(paintMute);
   }
   const SPK_ON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f0ad3c" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#f0ad3c" stroke="none"/><path d="M16 9c1.4 1.6 1.4 4.4 0 6"/><path d="M18.5 6.5c2.6 3 2.6 8 0 11"/></svg>';
@@ -2150,6 +2152,7 @@
     const nbtn = document.getElementById("game-snail-play");
     if (nbtn) nbtn.addEventListener("click", () => {
       L.kind = "snail";
+      startMusic();
       chooseMode(8);
     });
     card.querySelectorAll(".garrow[data-page]").forEach((a) => a.addEventListener("click", () => {
