@@ -97,6 +97,8 @@ function route() {
     document.body.dataset.view = "community";
   } else if (slug === "map") {
     document.body.dataset.view = "map";
+  } else if (slug === "lost-found") {
+    document.body.dataset.view = "lf";
   } else if (slug === "ai-assistant") {
     document.body.dataset.view = "ai";
   } else {
