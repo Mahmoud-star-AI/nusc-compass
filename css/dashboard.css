@@ -1494,3 +1494,12 @@ body.sn-full .sn-flow{min-height:100vh}
 @media(max-width:900px){.sn-wrap{flex-direction:column}.sn-side{width:auto}.sn-hero h2{font-size:38px}.sn-cards{transform:scale(.7);margin-left:-40px;margin-right:-40px}.sn-word{width:96px}}
 
 .sn-flow .lf-mute{right:auto;left:68px}.sn-top{padding-left:104px!important}.sn-flow .lf-back{left:18px}
+/* Snail: bigger cards, scale with the screen */
+.sn-cards{--cw:min(150px,max(112px,min(18vh,10vw)));padding-bottom:32px;max-width:100%}
+.sn-c{width:var(--cw);height:calc(var(--cw)*1.39);margin:0 calc(var(--cw)*-.09);border-radius:calc(var(--cw)*.11)}
+.sn-c img.bg{width:calc(var(--cw)*.77);height:calc(var(--cw)*.77)}
+.sn-c span{font-size:calc(var(--cw)*.152);padding:calc(var(--cw)*.2) 4px calc(var(--cw)*.07)}
+@media(max-width:900px){.sn-cards{--cw:min(112px,17vw);transform:none;margin-left:0;margin-right:0}}
+.sn-cards{padding-bottom:44px}
+.sn-c{margin:0 calc(var(--cw)*-.075)}
+@media(max-width:900px){.sn-hero h2{font-size:30px!important;letter-spacing:.04em}.sn-hero h2.long{font-size:26px!important}.sn-top{padding-left:96px!important;padding-right:6px!important;flex-wrap:wrap;gap:6px}.sn-badge{font-size:12px;padding:6px 10px;white-space:nowrap}.sn-stage{padding:60px 10px 4px}.sn-tb{width:86%}.sn-tbl{overflow-x:auto}.sn-cards{padding-bottom:20px}}
