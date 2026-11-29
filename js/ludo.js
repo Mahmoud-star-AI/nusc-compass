@@ -910,6 +910,7 @@
         if (r.status !== "active" && r.status !== "finished") { exitFlow(); toast("The game was closed.", 3000); L.stBusy = 0; return; }
         L.sn = L.sn || {};
         L.sn.dl = r.seconds_left == null ? null : Date.now() + r.seconds_left * 1000;
+        if (L.screen === "board") snSounds(r);
         const o = Object.assign({}, r); delete o.seconds_left;
         const sig = JSON.stringify(o);
         if (L.screen === "board" && sig !== L.sig) { L.sig = sig; renderBoard(); }
@@ -1739,6 +1740,22 @@
      the 7 cards of a round from the category with the server's
      seed, so everybody sees the same cards.
      ============================================================ */
+  const SNS = {};
+  ["tick", "lock", "start", "ok", "no", "hard"].forEach((k) => { const a = new Audio("assets/snail-" + k + ".mp3"); a.preload = "auto"; a.volume = k === "tick" ? 0.5 : 0.7; SNS[k] = a; });
+  function snPlay(k) { if (L.muted || !SNS[k]) return; try { SNS[k].currentTime = 0; SNS[k].play().catch(() => {}); } catch {} }
+  /* sounds follow state changes: new round, hard round, my result */
+  function snSounds(r) {
+    const S = L.sn; if (!S) return;
+    const key = r.round + ":" + r.phase;
+    if (S.sKey === key) return;
+    const first = S.sKey == null; S.sKey = key;
+    if (r.status === "finished") return;
+    if (r.phase === "write") snPlay(r.round_pts > 5 ? "hard" : "start");
+    else if (r.phase === "result" && !first) {
+      const a = (r.answers || []).find((x) => x.seat === r.you);
+      if (a && a.body) snPlay(a.ok ? "ok" : "no");
+    }
+  }
   const SNC = () => window.SNAIL_CATS || [];
   const snHex = (h) => { const n = parseInt((h || "#4a6fa5").slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   const snLight = (h, k) => "rgb(" + snHex(h).map((v) => Math.round(v + (255 - v) * k)).join(",") + ")";
@@ -1857,6 +1874,7 @@
     if (lk) lk.addEventListener("click", snLock);
     card.querySelectorAll("[data-mark]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
+      snPlay(b.dataset.v === "1" ? "ok" : "no");
       try { await api.snailMark(session.national_id, session.session_token, L.gameId, parseInt(b.dataset.mark, 10), b.dataset.v === "1"); } catch { toast("Couldn't mark. Try again.", 2400); }
       L.sig = ""; refreshState(true);
     }));
@@ -1889,7 +1907,7 @@
       const r = await api.snailSubmit(session.national_id, session.session_token, L.gameId, body, true);
       if (r && r.error && r.error === "profanity") toast("That word isn't allowed.", 2600);
       else if (r && r.error && r.error !== "banned") toast("Couldn't send: " + r.error, 2400);
-      else S.draft = "";
+      else { S.draft = ""; snPlay("lock"); }
     } catch { toast("Couldn't send. Check your connection.", 3000); }
     S.busy = false;
     L.sig = ""; refreshState(true);
@@ -1900,6 +1918,7 @@
     const el = card.querySelector("#sn-t");
     if (S.dl == null) { if (el) el.textContent = ""; return; }
     const left = Math.max(0, Math.ceil((S.dl - Date.now()) / 1000));
+    if (st.phase === "write" && left > 0 && left <= 5 && !(st.my && st.my.locked) && S.tickAt !== left + ":" + st.round) { S.tickAt = left + ":" + st.round; snPlay("tick"); }
     if (el) { el.textContent = snMMSS(left); el.classList.toggle("low", st.phase === "write" && left <= 5); }
     if (st.phase === "write" && left <= 0 && !(st.my && st.my.locked)) {
       const key = st.round + ":" + L.gameId;
