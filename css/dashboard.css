@@ -1503,3 +1503,7 @@ body.sn-full .sn-flow{min-height:100vh}
 .sn-cards{padding-bottom:44px}
 .sn-c{margin:0 calc(var(--cw)*-.075)}
 @media(max-width:900px){.sn-hero h2{font-size:30px!important;letter-spacing:.04em}.sn-hero h2.long{font-size:26px!important}.sn-top{padding-left:96px!important;padding-right:6px!important;flex-wrap:wrap;gap:6px}.sn-badge{font-size:12px;padding:6px 10px;white-space:nowrap}.sn-stage{padding:60px 10px 4px}.sn-tb{width:86%}.sn-tbl{overflow-x:auto}.sn-cards{padding-bottom:20px}}
+/* Snail chat: fixed height, internal scroll */
+.sn-side{height:100vh;position:sticky;top:0;align-self:flex-start;overflow:hidden;box-sizing:border-box}
+.sn-side .lf-msgs{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:900px){.sn-side{height:320px;position:static;align-self:stretch;width:100%;max-width:100vw;min-width:0}.sn-wrap{max-width:100vw;overflow-x:hidden}}
