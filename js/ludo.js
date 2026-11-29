@@ -17,14 +17,14 @@
   const SKREW_HOME_FN = () => '<div class="lft"><div class="skmark"><div class="sk-card bk" style="--w:50px;--h:72px;transform:rotate(-8deg)"></div></div><h3>Skrew</h3>' +
     '<button class="game-btn" id="game-skrew-play" type="button">&#9654; Play</button></div>' +
     '<div class="brd"><div class="sk-fan">' + [[null],[48],[53],[0],[24],[null]].map((x, i) => '<div style="position:absolute;bottom:0;left:50%;margin-left:-55px;transform-origin:50% 120%;transform:rotate(' + ((i - 2.5) * 13) + 'deg) translateY(' + (Math.abs(i - 2.5) * 10) + 'px)">' + skCard(x[0], { size: [110, 156, 46] }) + "</div>").join("") + '</div></div>' +
-    '<div class="gnav"><span class="garrow" data-page="ludo">&#8249;</span><span class="gcount">2 / 3</span><span class="garrow" data-page="spy">&#8250;</span></div>';
+    '<div class="gnav"><span class="garrow" data-page="ludo">&#8249;</span><span class="gcount">2 / 4</span><span class="garrow" data-page="spy">&#8250;</span></div>';
   let SKREW_HOME_CACHE = null;
   const skrewHome = () => (SKREW_HOME_CACHE = SKREW_HOME_CACHE || SKREW_HOME_FN());
   const SPY_HOME = '<div class="lft"><img src="assets/spy.jpg" alt="" class="spylogo"><h3>Spy</h3><button class="game-btn" id="game-spy-play" type="button">&#9654; Play</button></div>' +
     '<div class="brd" style="position:relative;width:400px;height:400px"><svg width="400" height="400" viewBox="0 0 400 400" fill="none"><circle cx="165" cy="165" r="112" stroke="#f0ad3c" stroke-width="12"/><circle cx="165" cy="165" r="98" fill="rgba(240,173,60,.07)" stroke="rgba(240,173,60,.35)" stroke-width="2"/><path d="M247 247l100 100" stroke="#f0ad3c" stroke-width="26" stroke-linecap="round"/><path d="M128 140c0-24 18-38 39-38s37 13 37 33c0 22-24 25-24 46" stroke="#ffe9b8" stroke-width="13" stroke-linecap="round"/><circle cx="180" cy="224" r="8" fill="#ffe9b8"/></svg></div>' +
-    '<div class="gnav"><span class="garrow" data-page="skrew">&#8249;</span><span class="gcount">3 / 3</span><span class="garrow dim">&#8250;</span></div>';
-  const homeHtml = () => (L.kind === "skrew" ? skrewHome() : L.kind === "spy" ? SPY_HOME : HOME_HTML);
-  const gname = () => (L.kind === "skrew" ? "Skrew" : L.kind === "spy" ? "Spy" : "Ludo");
+    '<div class="gnav"><span class="garrow" data-page="skrew">&#8249;</span><span class="gcount">3 / 4</span><span class="garrow" data-page="snail">&#8250;</span></div>';
+  const homeHtml = () => (L.kind === "skrew" ? skrewHome() : L.kind === "spy" ? SPY_HOME : L.kind === "snail" ? SNAIL_HOME : HOME_HTML);
+  const gname = () => (L.kind === "skrew" ? "Skrew" : L.kind === "spy" ? "Spy" : L.kind === "snail" ? "Snail" : "Ludo");
 
   /* ---------- Games Center block (2 insults = 2 hours) ---------- */
   const lockEl = document.getElementById("games-lock");
@@ -99,7 +99,7 @@
   };
   const EMOJIS = ["😂", "😭", "😢", "😡", "👍"];
 
-  const COLORS = { red: "#e0453a", green: "#3aa657", yellow: "#eab232", blue: "#3a7bd5", purple: "#a06be0", orange: "#f08a3a" };
+  const COLORS = { red: "#e0453a", green: "#3aa657", yellow: "#eab232", blue: "#3a7bd5", purple: "#a06be0", orange: "#f08a3a", pink: "#ee6fa8", teal: "#2fb8b0" };
   const SEAT_COLOR = ["red", "green", "yellow", "blue"];
   const OFFSETS = [0, 13, 26, 39];
 
@@ -198,6 +198,9 @@
     L.screen = name;
     card.classList.toggle("lf-on", name !== "home");
     card.classList.toggle("th-d", L.kind === "spy" && name !== "home");
+    card.classList.toggle("sn-on", L.kind === "snail" && name !== "home");
+    document.body.classList.toggle("sn-full", L.kind === "snail" && (name === "board" || name === "timer"));
+    if (name !== "board") { clearInterval(L.snT); L.snT = null; }
     clearInterval(L.poll); L.poll = null;
     clearInterval(L.feedPoll); L.feedPoll = null;
     clearInterval(L.coolT);
@@ -206,6 +209,7 @@
   function exitFlow() {
     unsubGame();
     setScreen("home");
+    card.classList.remove("sn-on");
     card.innerHTML = homeHtml();
     stopMusic();
     bindPlay();
@@ -242,6 +246,7 @@
       const to = b.dataset.back;
       if (to === "home") exitFlow();
       else if (to === "mode") { unsubGame(); renderMode(); }
+      else if (to === "invite") renderInvite();
       else if (to === "leave") askLeave();
     });
     const m = card.querySelector(".lf-mute");
@@ -267,7 +272,7 @@
     L.mode = mode; L.guest = false; L.lobby = null; L.st = null;
     if (!session.session_token) { toast("Sign out and back in once, then play."); return; }
     try {
-      const r = L.kind === "spy" ? await api.spyCreate(session.national_id, session.session_token) : L.kind === "skrew" ? await api.skrewCreate(session.national_id, session.session_token, mode) : await api.ludoCreate(session.national_id, session.session_token, mode);
+      const r = L.kind === "snail" ? await api.snailCreate(session.national_id, session.session_token) : L.kind === "spy" ? await api.spyCreate(session.national_id, session.session_token) : L.kind === "skrew" ? await api.skrewCreate(session.national_id, session.session_token, mode) : await api.ludoCreate(session.national_id, session.session_token, mode);
       if (r && r.ok) {
         L.gameId = r.game_id;
         subGame();
@@ -284,7 +289,7 @@
   async function refreshInvite() {
     try {
       if (L.guest) {
-        const r = L.kind === "spy" ? await api.spyState(session.national_id, session.session_token, L.gameId) : L.kind === "skrew" ? await api.skrewState(session.national_id, session.session_token, L.gameId) : await api.ludoState(session.national_id, session.session_token, L.gameId);
+        const r = L.kind === "snail" ? await api.snailState(session.national_id, session.session_token, L.gameId) : L.kind === "spy" ? await api.spyState(session.national_id, session.session_token, L.gameId) : L.kind === "skrew" ? await api.skrewState(session.national_id, session.session_token, L.gameId) : await api.ludoState(session.national_id, session.session_token, L.gameId);
         if (r && !r.error) {
           if (r.status === "active") { enterBoard(); return; }
           if (r.status !== "waiting") { exitFlow(); return; }
@@ -297,7 +302,7 @@
             if (fr && !fr.error) { L.friends = fr.friends || []; L.friends.forEach((f) => { if (f.invite_wait > 0) L.cool[f.student_id] = Date.now() + f.invite_wait * 1000; }); paintInviteRows(); }
           }).catch(() => {});
         }
-        const r = L.kind === "spy" ? await api.spyLobby(session.national_id, session.session_token) : L.kind === "skrew" ? await api.skrewLobby(session.national_id, session.session_token) : await api.ludoLobby(session.national_id, session.session_token);
+        const r = L.kind === "snail" ? await api.snailLobby(session.national_id, session.session_token) : L.kind === "spy" ? await api.spyLobby(session.national_id, session.session_token) : L.kind === "skrew" ? await api.skrewLobby(session.national_id, session.session_token) : await api.ludoLobby(session.national_id, session.session_token);
         if (r && !r.error) {
           if (r.status === "active") { enterBoard(); return; }
           L.lobby = r;
@@ -353,6 +358,7 @@
       '<div class="id">' + esc(sid) + "</div></div>" + btn + "</div>";
   }
   function paintInviteRows() {
+    if (L.screen !== "invite") return;
     ensurePhotos(L.guest ? L.st : L.lobby);
     const list = card.querySelector(".lf-inv");
     if (list) list.innerHTML = inviteRows();
@@ -360,11 +366,12 @@
     const joined = players.filter((p) => p.status === "accepted" && p.seat > 0).length;
     const need = L.mode - 1;
     const minJoin = L.kind === "spy" ? 2 : 1;
+    const snl = L.kind === "snail";
     const note = card.querySelector(".lf-note");
     const start = card.querySelector(".lf-start");
     if (note) note.textContent = L.guest
       ? "Waiting for the host to start\u2026"
-      : (L.kind === "spy" ? joined + " of " + need + " joined - Spy needs 3 to 6 players" : joined + " of " + need + " joined - you can start as soon as one friend accepts");
+      : (snl ? joined + " of " + need + " joined - Snail needs 2 to 8 players, you can start as soon as one friend accepts" : L.kind === "spy" ? joined + " of " + need + " joined - Spy needs 3 to 6 players" : joined + " of " + need + " joined - you can start as soon as one friend accepts");
     if (start) {
       start.disabled = joined < minJoin;
       start.textContent = joined < minJoin ? "Start Game" : "Start Game \u00b7 " + (joined + 1) + " players";
@@ -397,7 +404,7 @@
       } catch { L.friends = []; }
     }
     card.innerHTML = '<div class="lf-flow">' +
-      chrome(L.guest ? "leave" : (L.kind === "spy" ? "home" : "mode"), gname() + " · " + (L.kind === "spy" ? "3 to 6" : L.mode) + " Players", L.guest ? "Lobby" : "Invite Friends") +
+      chrome(L.guest ? "leave" : (L.kind === "spy" || L.kind === "snail" ? "home" : "mode"), gname() + " · " + (L.kind === "spy" ? "3 to 6" : L.kind === "snail" ? "2 to 8" : L.mode) + " Players", L.guest ? "Lobby" : "Invite Friends") +
       '<div class="lf-inv"></div>' +
       '<div class="lf-foot"><span class="lf-note"></span>' +
       (L.guest ? "" : '<button class="lf-start" type="button">Start Game</button>') +
@@ -416,7 +423,7 @@
       btn.disabled = true;
       let failed = "";
       try {
-        const r = await api.ludoInvite(session.national_id, session.session_token, L.gameId, sid);
+        const r = L.kind === "snail" ? await api.snailInvite(session.national_id, session.session_token, L.gameId, sid) : await api.ludoInvite(session.national_id, session.session_token, L.gameId, sid);
         if (r && r.error) {
           failed = r.error === "not_friend" ? "You can invite accepted friends only."
             : r.error === "full" ? "The lobby is full."
@@ -440,6 +447,7 @@
     const start = card.querySelector(".lf-start");
     if (start) start.addEventListener("click", async () => {
       start.disabled = true;
+      if (L.kind === "snail") { renderSnailTimer(); return; }
       try {
         const r = L.kind === "spy" ? await api.spyStart(session.national_id, session.session_token, L.gameId) : L.kind === "skrew" ? await api.skrewStart(session.national_id, session.session_token, L.gameId) : await api.ludoStart(session.national_id, session.session_token, L.gameId);
         if (r && r.ok) enterBoard();
@@ -663,6 +671,7 @@
   function renderBoard() {
     if (L.kind === "skrew") { renderSkrew(); return; }
     if (L.kind === "spy") { renderSpy(); return; }
+    if (L.kind === "snail") { renderSnail(); return; }
     const st = L.st;
     if (!st) return;
     ensurePhotos(st);
@@ -890,11 +899,22 @@
     L.stBusy = Date.now();
     const mySeq = ++L.stSeq;
     try {
-      const sk = L.kind === "skrew", spy = L.kind === "spy";
-      const r = spy ? await api.spyState(session.national_id, session.session_token, L.gameId) : sk ? await api.skrewState(session.national_id, session.session_token, L.gameId) : await api.ludoState(session.national_id, session.session_token, L.gameId);
+      const sk = L.kind === "skrew", spy = L.kind === "spy", snail = L.kind === "snail";
+      const r = snail ? await api.snailState(session.national_id, session.session_token, L.gameId) : spy ? await api.spyState(session.national_id, session.session_token, L.gameId) : sk ? await api.skrewState(session.national_id, session.session_token, L.gameId) : await api.ludoState(session.national_id, session.session_token, L.gameId);
       if (mySeq < L.stApplied) return; /* an older reply arrived late */
       L.stApplied = mySeq;
-      if (r && !r.error && spy) {
+      if (r && r.error && snail && (r.error === "not_player")) { exitFlow(); return; }
+      if (r && !r.error && snail) {
+        L.st = r;
+        if (L.screen === "board" && !(music.paused && musicS.paused)) stopMusic();
+        if (r.status !== "active" && r.status !== "finished") { exitFlow(); toast("The game was closed.", 3000); L.stBusy = 0; return; }
+        L.sn = L.sn || {};
+        L.sn.dl = r.seconds_left == null ? null : Date.now() + r.seconds_left * 1000;
+        const o = Object.assign({}, r); delete o.seconds_left;
+        const sig = JSON.stringify(o);
+        if (L.screen === "board" && sig !== L.sig) { L.sig = sig; renderBoard(); }
+        else if (L.screen === "board") snTick();
+      } else if (r && !r.error && spy) {
         const prev = L.spPrev; L.spPrev = r; L.st = r;
         if (L.screen === "board" && !(music.paused && musicS.paused)) stopMusic();
         const now = Date.now();
@@ -967,15 +987,16 @@
     setScreen("board");
     stopMusic(); // music plays outside the match only; inside it's dice sound
     L.stSeq = 0; L.stApplied = 0;
-    L.tab = "game"; L.chat = []; L.chatLoaded = false; L.spPrev = null; L.spT = null; if (L.sp) { L.sp.pick = null; L.sp.guess = false; L.sp.key = ""; L.sp.open = false; } L.draft = ""; L.reactAfter = -1; L.sig = ""; L.disp = {};
+    L.tab = L.kind === "snail" ? "chat" : "game"; L.sn = { draft: "" }; L.chat = []; L.chatLoaded = false; L.spPrev = null; L.spT = null; if (L.sp) { L.sp.pick = null; L.sp.guess = false; L.sp.key = ""; L.sp.open = false; } L.draft = ""; L.reactAfter = -1; L.sig = ""; L.disp = {};
     card.innerHTML = '<div class="lf-flow">' + chrome("leave", gname(), gname()) +
       '<div class="lf-load">Setting up the board&hellip;</div></div>';
     bindChrome();
-    if (L.kind === "spy") loadChat().then(() => { if (L.st) renderBoard(); });
+    if (L.kind === "spy" || L.kind === "snail") loadChat().then(() => { if (L.st) renderBoard(); });
     refreshState(true);
     clearInterval(L.poll);
     L.poll = setInterval(() => refreshState(), 500);
     clearInterval(L.spTick); L.spTick = L.kind === "spy" ? setInterval(spTickLocal, 250) : null;
+    clearInterval(L.snT); L.snT = L.kind === "snail" ? setInterval(snTick, 250) : null;
     clearInterval(L.feedPoll);
     L.feedPoll = setInterval(pollFeed, 500);
   }
@@ -1712,6 +1733,312 @@
   }
   /* ---------- invite banner (guest side) ---------- */
   const banner = document.getElementById("ludo-invite");
+  /* ============================================================
+     SNAIL (word game, 2-8 players). The server (snail_* RPCs) owns
+     rounds, timers, scoring and the host rules. The client picks
+     the 7 cards of a round from the category with the server's
+     seed, so everybody sees the same cards.
+     ============================================================ */
+  const SNC = () => window.SNAIL_CATS || [];
+  const snHex = (h) => { const n = parseInt((h || "#4a6fa5").slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const snLight = (h, k) => "rgb(" + snHex(h).map((v) => Math.round(v + (255 - v) * k)).join(",") + ")";
+  const snDarkc = (h, k) => "rgb(" + snHex(h).map((v) => Math.round(v * (1 - k))).join(",") + ")";
+  function snRng(seed) {
+    let a = (Number(seed) >>> 0) || 1;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function snItems(cat, seed) {
+    const c = SNC()[cat];
+    if (!c) return [];
+    const idx = c.items.map((_, i) => i), r = snRng(seed);
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+    return idx.slice(0, 7).map((i) => c.items[i]);
+  }
+  function snCards(cat, seed) {
+    const its = snItems(cat, seed), n = its.length;
+    return '<div class="sn-cards">' + its.map((it, i) => {
+      const mid = (n - 1) / 2, d = i - mid;
+      const cls = it.t === "p" ? "ph" : it.t === "l" ? "bg lg" : "bg";
+      return '<div class="sn-c" style="transform:rotate(' + (d * 5) + "deg) translateY(" + (Math.abs(d) * 6 + 4) + "px);background:linear-gradient(160deg," + snLight(it.c, .22) + "," + snDarkc(it.c, .38) + ')">' +
+        '<img class="' + cls + '" src="assets/snail/' + it.i + '" alt="" draggable="false"><span>' + esc(it.n) + "</span></div>";
+    }).join("") + "</div>";
+  }
+  const snMMSS = (n) => Math.floor(Math.max(0, n) / 60) + ":" + pad2(Math.max(0, n) % 60);
+  const snP = (st, seat) => st.players.find((p) => p.seat === seat);
+  const snAcc = (st) => st.players.filter((p) => p.status === "accepted");
+  const snName = (st, seat) => { const p = snP(st, seat); return !p ? "?" : seat === st.you ? "You" : firstName(p.name); };
+  function snRows(st, edit) {
+    const ans = {}; (st.answers || []).forEach((a) => { ans[a.seat] = a; });
+    const ranked = snAcc(st).slice().sort((a, b) => b.total - a.total);
+    return '<div class="sn-tbl"><div class="sn-hd"><span style="width:44px"></span><span style="flex:1">PLAYER</span><span style="width:150px;text-align:center">ANSWER</span><span style="width:' + (edit ? 116 : 70) + 'px;text-align:center">' + (edit ? "MARK" : "RESULT") + '</span><span style="width:70px;text-align:right">TOTAL</span></div>' +
+      snAcc(st).map((p) => {
+        const a = ans[p.seat], has = a && a.body;
+        const rank = ranked.findIndex((x) => x.seat === p.seat) + 1;
+        let mk;
+        if (edit) mk = '<span class="sn-mks"><button type="button" class="sn-mk ok' + (a && a.ok === true ? " sel" : "") + '" data-mark="' + p.seat + '" data-v="1"' + (has ? "" : " disabled") + '>&#10003;</button><button type="button" class="sn-mk no' + (a && a.ok === false ? " sel" : "") + '" data-mark="' + p.seat + '" data-v="0"' + (has ? "" : " disabled") + ">&#10007;</button></span>";
+        else mk = '<span class="sn-res ' + (a && a.ok ? "ok" : "no") + '">' + (a && a.ok ? "&#10003; +" + (a.pts || st.round_pts) : "&#10007;") + "</span>";
+        return '<div class="sn-row">' + avHtml(p.student_id, p.name, "lf-av") + '<b class="nm">' + esc(snName(st, p.seat)) + (p.seat === st.host_seat ? ' <em class="sn-host">&#9819; HOST</em>' : "") + "</b>" +
+          '<div class="sn-word' + (has ? "" : " none") + '">' + (has ? esc(a.body) : "no answer") + "</div>" + mk + '<div class="sn-tot">' + p.total + ' <small>#' + rank + "</small></div></div>";
+      }).join("") + "</div>";
+  }
+  function snFinal(st) {
+    const players = snAcc(st);
+    const maxT = Math.max.apply(null, players.map((p) => p.total));
+    const me = snP(st, st.you);
+    const win = me && me.status === "accepted" && me.total === maxT;
+    const sorted = players.slice().sort((a, b) => b.total - a.total);
+    let rk = 0, last = null;
+    const ord = (n) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : n + "th");
+    return '<div class="lf-win"><div class="box"><b>' + (win ? TROPHY + "<span>You win!</span>" : "You lose") + "</b>" +
+      '<ol class="lf-results">' + sorted.map((p, i) => {
+        if (p.total !== last) { rk = i + 1; last = p.total; }
+        return '<li class="r' + rk + '"><span class="pl">' + ord(rk) + "</span>" + (rk === 1 ? CROWN : "") + avHtml(p.student_id, p.name, "lf-av") +
+          '<span class="nm">' + esc(snName(st, p.seat)) + '</span><span class="pts">' + p.total + " pts</span></li>";
+      }).join("") + '</ol><button class="lf-start" type="button" id="lf-again">Back to Games</button></div></div>';
+  }
+  function snChatPanel(st) {
+    const on = snAcc(st).filter((p) => p.online).length;
+    return '<div class="sn-side"><div class="sn-ch"><i>CHAT</i><b>TALK <em>&#9679; ' + on + ' ONLINE</em></b></div>' + chatHtml(st) +
+      '<p class="sn-cnote">Same chat as Spy and Ludo. Insults are blocked. <a href="credits.html" target="_blank" rel="noopener" style="color:#7ec8ff">Image credits</a></p></div>';
+  }
+  function snMain(st) {
+    const S = L.sn, cat = SNC()[st.cat] || { title: "", items: [] };
+    const title = cat.title || "";
+    const total = snAcc(st).length;
+    const top = '<div class="sn-top"><span class="sn-badge">ROUND ' + st.round + " / " + st.rounds + '</span>' +
+      '<span class="sn-worth' + (st.round_pts > 5 ? " hard" : "") + '">' + st.round_pts + " POINTS</span>" +
+      '<span class="sn-timer" id="sn-t">' + (st.seconds_left == null ? "" : snMMSS(st.seconds_left)) + "</span></div>";
+    const hero = (sub) => '<div class="sn-hero"><small>CATEGORY</small><h2' + (title.length > 11 ? ' class="long"' : "") + ">" + esc(title) + '</h2><div class="sn-sub">' + sub + "</div></div>";
+    const cards = snCards(st.cat, st.seed);
+    if (st.phase === "write") {
+      const my = st.my || {};
+      const locked = !!my.locked;
+      const nl = (st.locked || []).length;
+      const input = locked
+        ? '<div class="sn-tb locked"><span class="ar">' + esc(my.body || "") + "</span></div><div class=\"sn-lk\">&#10003; LOCKED IN &middot; " + nl + " of " + total + " players are done</div>"
+        : '<div class="sn-tb"><input id="sn-in" class="ar" dir="rtl" maxlength="30" autocomplete="off" spellcheck="false" placeholder="اكتب كلمة" value="' + esc(S.draft || "") + '"></div>' +
+          '<div style="text-align:center;margin-top:16px"><button type="button" class="lf-start sn-lock" id="sn-lock">LOCK IN</button></div>';
+      return top + hero("WRITE A WORD") + input + cards;
+    }
+    if (st.phase === "mark") {
+      if (st.host) return top + '<div class="sn-hero sm"><small>CATEGORY</small><h2>' + esc(title) + '</h2><div class="sn-sub">TIME&rsquo;S UP &middot; MARK EACH ANSWER</div></div>' + snRows(st, true) +
+        '<div class="sn-foot"><span>Tap &#10003; or &#10007;. Unmarked answers count as wrong after the timer.</span><button type="button" class="lf-start sn-next" id="sn-next">NEXT ROUND &rsaquo;</button></div>';
+      return top + hero("THE HOST IS CHECKING THE ANSWERS&hellip;") + (st.my && st.my.body ? '<div class="sn-tb locked"><span class="ar">' + esc(st.my.body) + "</span></div>" : "") + cards;
+    }
+    return top.replace(/<span class="sn-timer"[^>]*>.*?<\/span>/, '<span class="sn-timer" id="sn-t">' + (st.seconds_left == null ? "" : snMMSS(st.seconds_left)) + "</span>") +
+      '<div class="sn-hero sm"><small>CATEGORY</small><h2>' + esc(title) + '</h2><div class="sn-sub">ROUND RESULT &middot; NEXT ROUND STARTS SOON</div></div>' + snRows(st, false);
+  }
+  function renderSnail() {
+    const st = L.st;
+    if (!st) return;
+    ensurePhotos(st);
+    const S = L.sn = L.sn || {};
+    const ae = document.activeElement, fid = ae && ae.id, selS = ae && ae.selectionStart;
+    card.classList.add("sn-on");
+    card.innerHTML = '<div class="lf-flow sn-flow">' + chrome("leave", "Snail", "Snail") +
+      '<div class="sn-wrap"><div class="sn-stage">' + snMain(st) + "</div>" + snChatPanel(st) + "</div>" +
+      (st.status === "finished" ? snFinal(st) : "") + "</div>";
+    bindChrome();
+    if (st.status === "finished" && L.winSoundGame !== L.gameId) {
+      L.winSoundGame = L.gameId;
+      const mx = Math.max.apply(null, snAcc(st).map((p) => p.total)), me = snP(st, st.you);
+      const win = me && me.total === mx;
+      if (!L.muted) setTimeout(() => { const a = win ? sndWin : sndLose; try { a.currentTime = 0; a.play().catch(() => {}); } catch {} }, 900);
+    }
+    const again = card.querySelector("#lf-again");
+    if (again) again.addEventListener("click", exitFlow);
+    const inp = card.querySelector("#sn-in");
+    if (inp) {
+      inp.addEventListener("input", () => { S.draft = inp.value; });
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") snLock(); });
+      if (fid === "sn-in" || (!fid || fid === "BODY")) { inp.focus(); try { inp.setSelectionRange(selS || inp.value.length, selS || inp.value.length); } catch {} }
+    }
+    const lk = card.querySelector("#sn-lock");
+    if (lk) lk.addEventListener("click", snLock);
+    card.querySelectorAll("[data-mark]").forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { await api.snailMark(session.national_id, session.session_token, L.gameId, parseInt(b.dataset.mark, 10), b.dataset.v === "1"); } catch { toast("Couldn't mark. Try again.", 2400); }
+      L.sig = ""; refreshState(true);
+    }));
+    const nx = card.querySelector("#sn-next");
+    if (nx) nx.addEventListener("click", async () => {
+      nx.disabled = true;
+      try { const r = await api.snailPublish(session.national_id, session.session_token, L.gameId); if (r && r.error) toast("Couldn't continue: " + r.error, 2600); } catch { toast("Couldn't continue. Try again.", 2600); }
+      L.sig = ""; refreshState(true);
+    });
+    const cin = card.querySelector("#lf-chat-in");
+    if (cin) {
+      cin.addEventListener("input", () => { L.draft = cin.value; });
+      cin.addEventListener("keydown", (e) => { if (e.key === "Enter") snSend(); });
+      if (fid === "lf-chat-in") { cin.focus(); try { cin.setSelectionRange(selS, selS); } catch {} }
+    }
+    const cgo = card.querySelector("#lf-chat-go");
+    if (cgo) cgo.addEventListener("click", snSend);
+    const mbox = card.querySelector("#lf-msgs");
+    if (mbox) mbox.scrollTop = mbox.scrollHeight;
+    snTick();
+  }
+  async function snLock(auto) {
+    const st = L.st, S = L.sn;
+    if (!st || st.phase !== "write" || (st.my && st.my.locked) || S.busy) return;
+    const inp = card.querySelector("#sn-in");
+    const body = ((inp && inp.value) || S.draft || "").trim();
+    if (!auto && !body) { toast("Write a word first.", 1800); return; }
+    S.busy = true;
+    try {
+      const r = await api.snailSubmit(session.national_id, session.session_token, L.gameId, body, true);
+      if (r && r.error && r.error === "profanity") toast("That word isn't allowed.", 2600);
+      else if (r && r.error && r.error !== "banned") toast("Couldn't send: " + r.error, 2400);
+      else S.draft = "";
+    } catch { toast("Couldn't send. Check your connection.", 3000); }
+    S.busy = false;
+    L.sig = ""; refreshState(true);
+  }
+  function snTick() {
+    const st = L.st, S = L.sn;
+    if (!st || L.kind !== "snail" || L.screen !== "board" || !S) return;
+    const el = card.querySelector("#sn-t");
+    if (S.dl == null) { if (el) el.textContent = ""; return; }
+    const left = Math.max(0, Math.ceil((S.dl - Date.now()) / 1000));
+    if (el) { el.textContent = snMMSS(left); el.classList.toggle("low", st.phase === "write" && left <= 5); }
+    if (st.phase === "write" && left <= 0 && !(st.my && st.my.locked)) {
+      const key = st.round + ":" + L.gameId;
+      if (S.autoKey !== key) { S.autoKey = key; snLock(true); }
+    }
+  }
+  async function snSend() {
+    const inp = card.querySelector("#lf-chat-in");
+    if (!inp) return;
+    const body = inp.value.replace(SP_EMO_RE, "").trim();
+    if (!body) return;
+    inp.value = ""; L.draft = "";
+    try {
+      const r = await api.snailChat(session.national_id, session.session_token, L.gameId, body);
+      if (r && r.error) {
+        if (r.error === "profanity") {
+          const w = { id: "w" + Date.now(), warn: true, body: "Message not sent. Insults are not allowed. One more and you are blocked from the Games Center for 2 hours." };
+          L.chat.push(w);
+          const box = card.querySelector("#lf-msgs");
+          if (box) { const d = document.createElement("div"); d.className = "lf-msg warn"; d.textContent = w.body; const e = box.querySelector(".lf-nomsg"); if (e) e.remove(); box.appendChild(d); box.scrollTop = box.scrollHeight; }
+          toast("Insults are not allowed. One more and you are blocked for 2 hours.", 5000);
+        } else if (r.error !== "banned") toast("Couldn't send: " + r.error, 2600);
+      }
+    } catch { toast("Couldn't send. Try again.", 2600); }
+    pollFeed();
+  }
+  /* host picks the round timer, then the game starts */
+  function renderSnailTimer() {
+    setScreen("timer");
+    const joined = ((L.lobby && L.lobby.players) || []).filter((p) => p.status === "accepted").length;
+    L.snSecs = L.snSecs || 20;
+    card.innerHTML = '<div class="lf-flow sn-flow">' + chrome("home", "Snail", "Snail") +
+      '<div class="sn-tcard"><div class="sn-eb">HOST ONLY &middot; ' + joined + ' PLAYERS READY</div><h1>CHOOSE THE ROUND TIMER</h1>' +
+      '<p>How long does each player get to write a word? The same timer is used for all 10 rounds.</p>' +
+      '<div class="sn-big">' + [15, 20, 30].map((s) => '<button type="button" data-s="' + s + '" class="' + (s === L.snSecs ? "sel" : "") + '">' + s + "<small>SECONDS</small></button>").join("") + "</div>" +
+      '<button type="button" class="lf-start" id="sn-go">&#9654; START WITH <span id="sn-gs">' + L.snSecs + "</span> s</button></div></div>";
+    bindChrome();
+    card.querySelector(".lf-back").dataset.back = "mode";
+    card.querySelectorAll(".sn-big button").forEach((b) => b.addEventListener("click", () => {
+      L.snSecs = parseInt(b.dataset.s, 10);
+      card.querySelectorAll(".sn-big button").forEach((x) => x.classList.toggle("sel", x === b));
+      card.querySelector("#sn-gs").textContent = L.snSecs;
+    }));
+    card.querySelector("#sn-go").addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      try {
+        const r = await api.snailStart(session.national_id, session.session_token, L.gameId, L.snSecs);
+        if (r && r.ok) { enterBoard(); return; }
+        toast(r && r.error === "need_one" ? "Wait for one friend to accept." : "Couldn't start.", 3200);
+      } catch { toast("Couldn't start. Try again.", 3200); }
+      e.target.disabled = false;
+    });
+  }
+
+  /* ---------- Snail slide (page 4) + Skrew card-throw: animations ---------- */
+  const SNAIL_HOME = '<div class="lft"><img src="assets/snail/snail.svg" alt="" class="snlogo"><h3>Snail</h3><button class="game-btn" id="game-snail-play" type="button">&#9654; Play</button></div>' +
+    '<div class="brd sn-anim"><div class="sn-in"><div class="sn-gr2"></div><div class="sn-gr"></div>' +
+    '<svg class="sn-rope" width="1282" height="692"><path id="snrp" d="" fill="none" stroke="#e0b866" stroke-width="4" stroke-linecap="round"/><circle id="snk1" r="4" fill="#c99a45"/><circle id="snk2" r="4" fill="#c99a45"/></svg>' +
+    '<div id="snsnail"><img src="assets/snail/snail-only.svg" alt=""></div>' +
+    '<div id="snowl"><img src="assets/snail/owl-gold-body.png" alt=""><img id="snwing" src="assets/snail/owl-gold-wing.png" alt=""></div></div></div>' +
+    '<div class="gnav"><span class="garrow" data-page="spy">&#8249;</span><span class="gcount">4 / 4</span><span class="garrow dim">&#8250;</span></div>';
+  let snAnimId = 0, skTimers = [];
+  function snStopAnim() { snAnimId++; skTimers.forEach((t) => { clearInterval(t); clearTimeout(t); }); skTimers = []; }
+  function snStartAnim() {
+    const el = card.querySelector(".sn-anim");
+    if (!el) return;
+    const my = ++snAnimId;
+    const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
+    const OW = 190, OH = 215, SW = 120, SH = 103, GROUND = 600, AX = (132 - 40) / 250 * SW, AY = (86 - 55) / 215 * SH, FX = .38 * OW, FY = .93 * OH;
+    const seg = (t, a, b) => clamp((t - a) / (b - a));
+    const $ = (id) => document.getElementById(id);
+    const sn = $("snsnail"), ow = $("snowl"), wing = $("snwing"), rp = $("snrp"), k1 = $("snk1"), k2 = $("snk2");
+    const setT = (T) => {
+      T = T % 28; const c = Math.floor(T / 14), t = T - 14 * c; const M = (x) => (c ? 1760 - x : x); const base = c ? -1 : 1;
+      const face = base * (t >= 12.5 ? lerp(1, -1, sm(seg(t, 12.5, 12.9))) : 1);
+      let ox, oy, sx, slack = 0, sway = 0; const ropeLen = 62; const carryA = [880, 230], carryB = [975, 215];
+      if (t < 3) { const k = sm(seg(t, 0, 3)); ox = lerp(carryA[0], carryB[0], k); oy = lerp(carryA[1], carryB[1], k) + Math.sin(t * 3) * 8; sway = Math.sin(t * 3.2) * 7; }
+      else if (t < 4) { const k = seg(t, 3, 4); ox = lerp(carryB[0], 1010, sm(k)); oy = carryB[1] - sm(k) * 40 + Math.sin(t * 3) * 8; sway = lerp(7, 0, k); slack = k; }
+      else if (t < 9) { const k = seg(t, 4, 9); sx = lerp(960, 1135, k); const ph = k * Math.PI * 2 * 0.9; ox = sx - 40 + 90 * Math.cos(ph); oy = lerp(175, 340, sm(k * 3)) + 20 * Math.sin(ph) * sm(k * 3); slack = 1; }
+      else if (t < 11) { const k = sm(seg(t, 9, 11)); ox = lerp(1135 - 40 + 90 * Math.cos(Math.PI * 2 * 0.9), 1135 - FX + OW / 2, k); oy = lerp(340 + 20 * Math.sin(Math.PI * 2 * 0.9), GROUND - SH - 8 - FY + OH / 2 - ropeLen * 0.1, k); sx = 1135; slack = 1 - k * 0.6; }
+      else if (t < 12.5) { const k = seg(t, 11, 12.5); ox = 1135 - FX + OW / 2; oy = lerp(GROUND - SH - 8 - FY + OH / 2 - ropeLen * 0.1, 330, sm(k)); sx = 1135; slack = 0; }
+      else { const k = sm(seg(t, 12.5, 14)); ox = lerp(1135 - FX + OW / 2, carryA[0], k); oy = lerp(330, carryA[1], k); sx = lerp(1135, carryA[0] - OW / 2 + FX, k); slack = 0; sway = Math.sin(t * 3.2) * 7 * k; }
+      const fx = ox - OW / 2 + FX, fy = oy - OH / 2 + FY; let topY, attX;
+      if (t < 3) { topY = fy + ropeLen; attX = fx; }
+      else if (t < 4) { const k = seg(t, 3, 4); const fy0 = carryB[1] - OH / 2 + FY; topY = lerp(fy0 + ropeLen, GROUND - SH + AY, clamp(k * k)); attX = lerp(975 - OW / 2 + FX, 960, sm(k)); }
+      else if (t < 9) { attX = sx; topY = GROUND - SH + AY; }
+      else if (t < 11) { attX = 1135; topY = GROUND - SH + AY; }
+      else if (t < 12.5) { const k = sm(seg(t, 11, 12.5)); attX = 1135; topY = Math.min(GROUND - SH + AY, fy + lerp(8, ropeLen, k)); }
+      else { attX = sx; topY = fy + ropeLen; }
+      const crawl = t >= 4 && t < 9, bob = crawl ? Math.sin(t * 9) * 2 : 0, sq = crawl ? 1 + Math.sin(t * 9) * 0.03 : 1;
+      let rot = sway; if (t >= 3.0 && t < 4) rot = lerp(sway, 0, seg(t, 3.6, 4));
+      sn.style.left = (M(attX) - AX) + "px"; sn.style.top = (topY - AY + bob) + "px";
+      sn.style.transformOrigin = AX + "px " + AY + "px"; sn.style.transform = "scaleX(" + face + ") rotate(" + rot + "deg) scale(" + sq + "," + (1 / sq) + ")";
+      ow.style.left = (M(fx) - FX) + "px"; ow.style.top = (oy - OH / 2) + "px"; ow.style.transformOrigin = FX + "px " + FY + "px"; ow.style.transform = "scaleX(" + face + ")";
+      wing.style.transform = "rotate(" + Math.sin(t * 13) * 13 + "deg)";
+      const x1 = M(fx), y1 = fy, x2 = M(attX), y2 = topY + bob; const dist = Math.hypot(x2 - x1, y2 - y1);
+      const sag = slack > 0 ? Math.max(0, (ropeLen + 260 * slack) - dist) * 0.9 : 0;
+      rp.setAttribute("d", "M" + x1 + " " + y1 + " Q" + (x1 + x2) / 2 + " " + ((y1 + y2) / 2 + sag) + " " + x2 + " " + y2);
+      [[k1, x1, y1], [k2, x2, y2]].forEach(([e, x, y]) => { e.setAttribute("cx", x); e.setAttribute("cy", y); });
+    };
+    const t0 = performance.now();
+    const frame = (now) => {
+      if (my !== snAnimId || !document.body.contains(sn)) return;
+      if (!document.hidden) setT((now - t0) / 1000);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  /* Skrew: the six cards fly up with a spin, overshoot, settle in the fan; replays every 10 s */
+  function skStartThrow() {
+    const fan = card.querySelector(".sk-fan");
+    if (!fan) return;
+    const my = snAnimId;
+    const kids = Array.from(fan.children);
+    const rest = kids.map((k) => k.style.transform);
+    const play = () => {
+      if (my !== snAnimId || !document.body.contains(fan)) return;
+      const t0 = performance.now(), n = kids.length;
+      const back = (u) => { const c1 = 2.7, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); };
+      const step = (now) => {
+        if (my !== snAnimId || !document.body.contains(fan)) return;
+        const T = (now - t0) / 1000; let done = true;
+        kids.forEach((k, i) => {
+          const u = Math.min(1, Math.max(0, (T - i * 0.16) / 1.35));
+          if (u < 1) done = false;
+          if (u <= 0) { k.style.opacity = "0"; return; }
+          const e = back(u), ang = (i - (n - 1) / 2) * 13, ty = Math.abs(i - (n - 1) / 2) * 10, side = i < n / 2 ? -1 : 1;
+          k.style.opacity = "1";
+          k.style.transform = "translate(" + (side * 70 * (1 - e)) + "px," + ((1 - e) * 620) + "px) rotate(" + (ang + side * 320 * (1 - e)) + "deg) translateY(" + ty + "px)";
+        });
+        if (done) { kids.forEach((k, i) => { k.style.transform = rest[i]; k.style.opacity = "1"; }); return; }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    play();
+    skTimers.push(setInterval(play, 10000));
+  }
+
   let invites = [];
   function hideInviteBanner() { if (banner && !invites.length) banner.hidden = true; }
   function paintBanner() {
@@ -1722,7 +2049,7 @@
     banner.hidden = false;
     if (inv.host_photo) PH[inv.host_student_id] = inv.host_photo;
     banner.innerHTML = avHtml(inv.host_student_id, inv.host_name, "lf-av") + '<span class="txt">&#127922; <b>' + esc(firstName(inv.host_name)) +
-      '</b> invites you to a ' + inv.mode + '-player ' + (inv.kind === "skrew" ? "Skrew" : inv.kind === "spy" ? "Spy" : "Ludo") + ' <i class="cd">' + Math.max(1, Math.ceil((inv._dl - Date.now()) / 1000)) + 's</i></span>' +
+      '</b> invites you to a ' + (inv.kind === "snail" ? "" : inv.mode + "-player ") + (inv.kind === "skrew" ? "Skrew" : inv.kind === "spy" ? "Spy" : inv.kind === "snail" ? "Snail" : "Ludo") + ' <i class="cd">' + Math.max(1, Math.ceil((inv._dl - Date.now()) / 1000)) + 's</i></span>' +
       '<button type="button" class="j">Join</button><button type="button" class="d">Decline</button>';
     banner.querySelector(".j").addEventListener("click", () => answerInvite(inv, true));
     banner.querySelector(".d").addEventListener("click", () => answerInvite(inv, false));
@@ -1733,7 +2060,7 @@
       if (r && r.ok && accept) {
         invites = invites.filter((i) => i.game_id !== inv.game_id);
         banner.hidden = true;
-        L.gameId = inv.game_id; L.mode = inv.mode; L.kind = inv.kind === "skrew" ? "skrew" : inv.kind === "spy" ? "spy" : "ludo"; L.guest = true; L.st = null;
+        L.gameId = inv.game_id; L.mode = inv.mode; L.kind = inv.kind === "skrew" ? "skrew" : inv.kind === "spy" ? "spy" : inv.kind === "snail" ? "snail" : "ludo"; L.guest = true; L.st = null;
         if (location.hash !== "#games") location.hash = "#games";
         startMusic();
         subGame();
@@ -1779,6 +2106,9 @@
 
   /* ---------- entry ---------- */
   function bindPlay() {
+    snStopAnim();
+    if (card.querySelector(".sn-anim")) snStartAnim();
+    if (card.querySelector(".sk-fan") && L.screen === "home") skStartThrow();
     const btn = document.getElementById("game-ludo-play");
     if (btn) btn.addEventListener("click", () => {
       L.kind = "ludo";
@@ -1798,14 +2128,19 @@
       startMusic();
       chooseMode(5);
     });
+    const nbtn = document.getElementById("game-snail-play");
+    if (nbtn) nbtn.addEventListener("click", () => {
+      L.kind = "snail";
+      chooseMode(8);
+    });
     card.querySelectorAll(".garrow[data-page]").forEach((a) => a.addEventListener("click", () => {
-      L.kind = a.dataset.page === "skrew" ? "skrew" : a.dataset.page === "spy" ? "spy" : "ludo";
+      snStopAnim();
+      L.kind = a.dataset.page === "skrew" ? "skrew" : a.dataset.page === "spy" ? "spy" : a.dataset.page === "snail" ? "snail" : "ludo";
       card.innerHTML = homeHtml();
       bindPlay();
     }));
   }
   bindPlay();
-
   /* stop the music when the student leaves the Games section */
   window.addEventListener("hashchange", () => {
     paintBanner();

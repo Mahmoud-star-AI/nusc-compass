@@ -123,6 +123,26 @@ const api = {
     rpc("spy_ready", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId }),
   spyLeave: (nationalId, sessionToken, gameId) =>
     rpc("spy_leave", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId }),
+  snailCreate: (nationalId, sessionToken) =>
+    rpc("snail_create", { p_national_id: nationalId, p_session_token: sessionToken }),
+  snailLobby: (nationalId, sessionToken) =>
+    rpc("snail_lobby", { p_national_id: nationalId, p_session_token: sessionToken }),
+  snailInvite: (nationalId, sessionToken, gameId, friendStudentId) =>
+    rpc("snail_invite", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId, p_friend_student_id: friendStudentId }),
+  snailStart: (nationalId, sessionToken, gameId, secs) =>
+    rpc("snail_start", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId, p_secs: secs }),
+  snailState: (nationalId, sessionToken, gameId) =>
+    rpc("snail_state", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId }),
+  snailSubmit: (nationalId, sessionToken, gameId, body, lock) =>
+    rpc("snail_submit", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId, p_body: body, p_lock: lock }),
+  snailMark: (nationalId, sessionToken, gameId, seat, ok) =>
+    rpc("snail_mark", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId, p_seat: seat, p_ok: ok }),
+  snailPublish: (nationalId, sessionToken, gameId) =>
+    rpc("snail_publish", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId }),
+  snailChat: (nationalId, sessionToken, gameId, body) =>
+    rpc("snail_chat", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId, p_body: body }),
+  snailLeave: (nationalId, sessionToken, gameId) =>
+    rpc("snail_leave", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId }),
   ludoChatList: (nationalId, sessionToken, gameId) =>
     rpc("ludo_chat_list", { p_national_id: nationalId, p_session_token: sessionToken, p_game_id: gameId }),
 };
