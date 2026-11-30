@@ -81,10 +81,17 @@
       }
       case "battery": return lead(-8, 8) + `<path ${LN} d="M-8 -22V22"/><path class="cln" stroke-width="6" d="M8 -12V12"/>`;
       case "led": {
-        const c = LED_COLORS[q.color][2];
-        if (lv && lv.burnt) return lead(-18, 18) + `<polygon ${LN} points="-18,-20 -18,20 18,0" fill="#0a1630" style="stroke:#6b7a99"/><path class="cln" style="stroke:#6b7a99" d="M18 -20V20"/><path class="cln" style="stroke:#ff6b6b" d="M-8 -9L8 9M8 -9L-8 9"/>`;
-        const b = lv ? lv.bright : 0, glow = b > 0 ? `<circle cx="6" cy="-2" r="30" style="fill:${c}" opacity="${(0.6 * b).toFixed(3)}" filter="url(#cglow)"/>` : "";
-        return glow + lead(-18, 18) + `<polygon ${LN} points="-18,-20 -18,20 18,0" fill="${b > 0 ? c : "#0a1630"}" fill-opacity="${b > 0 ? (0.2 + 0.7 * b).toFixed(3) : 1}" style="stroke:${c}"/><path class="cln" style="stroke:${c}" d="M18 -20V20"/><path class="cln2" style="stroke:${c}" d="M26 -20l14 -10M32 -8l14 -10"/>`;
+        const c = LED_COLORS[q.color][2], burnt = lv && lv.burnt, b = lv && !burnt ? lv.bright : 0, lit = b > 0;
+        const edge = burnt ? "#6b7a99" : lit ? c : "#7fb6ff", ec = burnt ? "#6b7a99" : lit ? "rgba(255,255,255,.55)" : "#7fb6ff";
+        let h = "";
+        if (lit) h += `<circle cx="0" cy="-26" r="34" style="fill:${c}" opacity="${(0.75 * b).toFixed(3)}" filter="url(#cglow)"/>` + (lv.i > q.imax / 1000 * 0.9 ? `<circle cx="0" cy="-26" r="18" fill="#fff" opacity="0.5" filter="url(#cglow)"/>` : "");
+        h += `<path ${LN} d="M-60 0H-9V-4M60 0H9V-4"/>`;
+        h += `<path class="cln" d="M-18 -6V-34A18 18 0 0 1 18 -34V-6Z" fill="${burnt ? "#1c1f2a" : lit ? c : "#12254a"}" fill-opacity="${burnt ? 1 : lit ? (0.25 + 0.65 * b).toFixed(3) : 1}" style="stroke:${edge}"/>`;
+        h += `<path class="cln" d="M-22 -3.5H22V-8H-22Z" fill="#0a1630" style="stroke:${burnt ? "#6b7a99" : "#7fb6ff"}"/>`;
+        h += `<path class="cln2" style="stroke:${ec}" d="M-7 -8V-30M-12 -30H-2M7 -8V-22M2 -22L4 -28H10L12 -22Z"/>`;
+        h += `<path class="cln2" style="stroke:${lit ? "#fff" : "#7fb6ff"}" opacity="${lit ? (0.4 + 0.4 * b).toFixed(2) : 0.35}" d="M-11 -40A12 12 0 0 1 -3 -46"/>`;
+        if (burnt) h += `<path class="cln2" style="stroke:#ff6b6b" d="M-4 -52L2 -42L-3 -36L4 -26L0 -18"/><path class="cln2" style="stroke:#6b7a99" opacity="0.6" d="M8 -58q4 -8 0 -14M-2 -62q-4 -8 1 -14"/>`;
+        return h;
       }
       case "switch": {
         const col = q.closed ? "#8fe0b0" : "#7fb6ff";
@@ -101,7 +108,7 @@
     }
     return "";
   }
-  function hitRect(p) { return p.type === "ground" ? [-24, -4, 24, 34] : [-36, -28, 36, 28]; }
+  function hitRect(p) { return p.type === "ground" ? [-24, -4, 24, 34] : p.type === "led" ? [-36, -56, 36, 8] : [-36, -28, 36, 28]; }
   function worldBox(p) {
     const [a, b, c, d] = hitRect(p); const pts = [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => { for (let r = 0; r < p.rot; r++) { const t = x; x = -y; y = t; } return [p.x + x, p.y + y]; });
     const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -306,10 +313,10 @@
       if (sel && sel.kind === "part" && sel.id === p.id) el("rect", { x: a - 4, y: b - 4, width: c - a + 8, height: d - b + 8, rx: 10, class: "csel" }, g);
       // label (unrotated)
       const odd = p.rot % 2 === 1, v = valueText(p);
-      const t = el("text", { class: "clbl", x: odd ? p.x + 34 : p.x, y: odd ? p.y - 2 : p.y - (p.type === "battery" ? 48 : p.type === "rheo" ? 56 : 36), "text-anchor": odd ? "start" : "middle" }, gl);
+      const t = el("text", { class: "clbl", x: odd ? p.x + (p.type === "led" ? 60 : 34) : p.x, y: odd ? p.y - 2 : p.y - (p.type === "battery" ? 48 : p.type === "rheo" ? 56 : p.type === "led" ? 62 : 36), "text-anchor": odd ? "start" : "middle" }, gl);
       t.style.pointerEvents = "none";
       if (running && res && res.ok && res.parts[p.id] && p.type !== "ground") {
-        const lo = res.parts[p.id], lt = el("text", { class: "clv", x: odd ? p.x + 34 : p.x, y: odd ? p.y + 16 : p.y + 50, "text-anchor": odd ? "start" : "middle" }, gl); lt.style.pointerEvents = "none";
+        const lo = res.parts[p.id], lt = el("text", { class: "clv", x: odd ? p.x + (p.type === "led" ? 60 : 34) : p.x, y: odd ? p.y + 16 : p.y + 50, "text-anchor": odd ? "start" : "middle" }, gl); lt.style.pointerEvents = "none";
         lt.textContent = p.type === "voltmeter" ? engV(lo.vd) : p.type === "ammeter" ? engA(lo.i) : p.type === "switch" ? engA(lo.i) : engV(lo.vd) + " · " + engA(Math.abs(lo.i));
       }
       if (p.type === "ground") t.setAttribute("y", p.y - 8), t.setAttribute("x", p.x + 0), t.textContent = "";
@@ -571,7 +578,7 @@
   /* ---------- palette (drag or click to place) ---------- */
   const PICON = {
     battery: '<path d="M2 14h14M16 5v18M24 9v10M24 14h20"/>', ground: '<path d="M23 3v10M12 13h22M16 18h14M20 23h6"/>', resistor: '<path d="M2 14h8l3-8 6 16 6-16 3 8h16"/>',
-    led: '<path d="M2 14h14M16 6v16l12-8zM28 6v16M28 14h16M30 4l5-3M34 8l5-3"/>', switch: '<path d="M2 18h12M32 18h12"/><circle cx="14" cy="18" r="2"/><circle cx="32" cy="18" r="2"/><path d="M14 18l16-9"/>',
+    led: '<path d="M2 24h14M30 24h14M16 24V12M30 24V12M12 12h22M15 12V8a8 8 0 0 1 16 0v4M19 12V8M27 12V8"/>', switch: '<path d="M2 18h12M32 18h12"/><circle cx="14" cy="18" r="2"/><circle cx="32" cy="18" r="2"/><path d="M14 18l16-9"/>',
     bulb: '<circle cx="23" cy="14" r="9"/><path d="M17 8l12 12M29 8L17 20M2 14h12M32 14h12"/>', rheo: '<path d="M2 18h8l3-7 6 14 6-14 3 7h16M23 3v8M19 7l4 4 4-4"/>',
     voltmeter: '<circle cx="23" cy="14" r="10"/><path d="M19 10l4 9 4-9M2 14h11M33 14h11"/>', ammeter: '<circle cx="23" cy="14" r="10"/><path d="M18 19l5-10 5 10M20 16h6M2 14h11M33 14h11"/>',
   };
