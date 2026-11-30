@@ -366,7 +366,7 @@
     if (running) { u.disabled = true; $("b-redo").disabled = true; $("b-wire").disabled = true; } else $("b-wire").disabled = false;
     $("b-clear").disabled = running;
     $("cempty").style.display = S.parts.length ? "none" : "flex";
-    $("csb").innerHTML = `<span><i class="cdot${running ? (res && res.short ? " bad" : " cdlive") : ""}"></i>${running ? (res && res.short ? "Short circuit" : "Running") : "Editing"}</span><span>${S.parts.length} ${S.parts.length === 1 ? "part" : "parts"} · ${S.wires.length} ${S.wires.length === 1 ? "wire" : "wires"}</span><span>Grid snap on</span><span class="fl"></span><span>${running ? "Click a switch to flip it · drag the pot slider · Stop to edit" : wf ? "Click a pin to finish the wire · Esc cancels" : "Drag from a pin to another pin to draw a wire"}</span>`;
+    $("csb").innerHTML = `<span><i class="cdot${running ? (res && res.short ? " bad" : " cdlive") : ""}"></i>${running ? (res && res.short ? "Short circuit" : "Running") : "Editing"}</span><span>${S.parts.length} ${S.parts.length === 1 ? "part" : "parts"} · ${S.wires.length} ${S.wires.length === 1 ? "wire" : "wires"}</span><span class="fl"></span><span>${wf ? "Click a pin to finish the wire" : ""}</span>`;
     if (!skipProps) props();
   }
 
@@ -382,23 +382,22 @@
   function props() {
     const pn = $("cpn");
     if (!sel) {
-      pn.innerHTML = `<div id="clive"></div><div class="hm"><h4>Circuit</h4><div class="ccard"><small>Parts</small>${S.parts.length ? S.parts.map(labelOf).join(" · ") : "None yet"}</div>` +
-        `<h4 style="margin-top:18px">How it works</h4><div class="ccard">Drag a part from the left onto the grid.<br>Drag from a pin (the small dot) to another pin to draw a wire.<br>Click a part to edit its value.<br><br><b>R</b> rotate · <b>Del</b> delete · <b>W</b> wire mode · <b>0</b> fit · <b>Ctrl+Z</b> undo</div></div>`;
+      pn.innerHTML = `<div id="clive"></div>`;
       return;
     }
-    if (sel.kind === "wire") { pn.innerHTML = `<h4>Selected</h4><div class="tt">Wire</div><div class="sub">Joins two pins.</div><div id="clive"></div><div class="crow2"><button class="cbtn" id="p-del">${ib("del")}Delete</button></div>`; $("p-del").onclick = delSel; return; }
+    if (sel.kind === "wire") { pn.innerHTML = `<h4>Selected</h4><div class="tt">Wire</div><div id="clive"></div><div class="crow2"><button class="cbtn" id="p-del">${ib("del")}Delete</button></div>`; $("p-del").onclick = delSel; return; }
     const p = partById(sel.id); if (!p) { pn.innerHTML = ""; return; }
     const q = p.props; let h = `<h4>Selected</h4><div class="tt">${p.type === "led" ? "LED " + p.n : p.type === "ground" ? "Ground" : TYPES[p.type].name + " " + labelOf(p)}</div>`;
     switch (p.type) {
-      case "resistor": h += `<div class="sub">Click a value or type your own, for example 4.7k.</div>` + field("Resistance", "Ω", trim(q.r), "r") + chips(RCHIPS, q.r, fmtR, "r"); break;
-      case "battery": h += `<div class="sub">Ideal DC source. The long plate is the + side.</div>` + field("Voltage", "V", trim(q.v), "v") + chips(VCHIPS, q.v, fmtV, "v"); break;
-      case "led": h += `<div class="sub">Fixed-drop LED model: it drops its forward voltage whenever current flows.</div><label>Colour</label><div class="cchips">${Object.keys(LED_COLORS).map((c) => `<span class="cchip${q.color === c ? " on" : ""}" data-color="${c}">${LED_COLORS[c][0]}</span>`).join("")}</div>` + field("Forward voltage", "V", trim(q.vf), "vf") + field("Max current", "mA", trim(q.imax), "imax"); break;
-      case "switch": h += `<div class="sub">Click the switch on the grid, or press S.</div><div class="crow2" style="margin-top:0"><button class="cbtn${q.closed ? " on" : ""}" id="p-sw">${q.closed ? "Closed" : "Open"}</button></div>`; break;
-      case "bulb": h += `<div class="sub">A lamp that behaves as a resistor. It glows with its power.</div>` + field("Resistance", "Ω", trim(q.r), "r") + field("Rated power", "W", trim(q.rated), "rated"); break;
-      case "rheo": h += `<div class="sub">Slide the wiper to change the resistance.</div><label>Wiper position</label><input class="cslide" id="i-pos" type="range" min="0" max="100" value="${Math.round(q.pos * 100)}"><div class="ccard" style="margin-top:8px"><small>Resistance now</small><span class="cbig" id="rnow">${trim(q.rmax * q.pos)}</span><span class="cunit">Ω</span></div>` + field("Total resistance", "Ω", trim(q.rmax), "rmax"); break;
-      case "ground": h += `<div class="sub">The 0 V reference. Voltages are measured from here.</div>`; break;
-      case "voltmeter": h += `<div class="sub">Ideal voltmeter: connect its two pins across a part. It draws no current.</div>`; break;
-      case "ammeter": h += `<div class="sub">Ideal ammeter: put it in the path of the current. It has no resistance.</div>`; break;
+      case "resistor": h += `` + field("Resistance", "Ω", trim(q.r), "r") + chips(RCHIPS, q.r, fmtR, "r"); break;
+      case "battery": h += `` + field("Voltage", "V", trim(q.v), "v") + chips(VCHIPS, q.v, fmtV, "v"); break;
+      case "led": h += `<label>Colour</label><div class="cchips">${Object.keys(LED_COLORS).map((c) => `<span class="cchip${q.color === c ? " on" : ""}" data-color="${c}">${LED_COLORS[c][0]}</span>`).join("")}</div>` + field("Forward voltage", "V", trim(q.vf), "vf") + field("Max current", "mA", trim(q.imax), "imax"); break;
+      case "switch": h += `<div class="crow2" style="margin-top:0"><button class="cbtn${q.closed ? " on" : ""}" id="p-sw">${q.closed ? "Closed" : "Open"}</button></div>`; break;
+      case "bulb": h += `` + field("Resistance", "Ω", trim(q.r), "r") + field("Rated power", "W", trim(q.rated), "rated"); break;
+      case "rheo": h += `<label>Wiper position</label><input class="cslide" id="i-pos" type="range" min="0" max="100" value="${Math.round(q.pos * 100)}"><div class="ccard" style="margin-top:8px"><small>Resistance now</small><span class="cbig" id="rnow">${trim(q.rmax * q.pos)}</span><span class="cunit">Ω</span></div>` + field("Total resistance", "Ω", trim(q.rmax), "rmax"); break;
+      case "ground": h += ``; break;
+      case "voltmeter": h += ``; break;
+      case "ammeter": h += ``; break;
     }
     h += `<div id="clive"></div><div class="crow2"><button class="cbtn" id="p-rot">${ib("rot")}Rotate</button><button class="cbtn" id="p-del">${ib("del")}Delete</button></div>`;
     pn.innerHTML = h;
@@ -681,9 +680,8 @@
   };
   function openHelp() {
     const k = (a, b) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`;
-    modal(`<h3>How to use it</h3><div class="chp"><b>Build.</b> Drag a part onto the grid, or click it to drop it in. Drag from a pin (small dot) to another pin to draw a wire. Click a part or wire to select it.<br><b>Run.</b> Press Run. Yellow dots show the current. Click a switch to flip it. Drag the pot slider to change it live.</div>` +
-      `<table class="ckt">${k("R", "Rotate the selected part")}${k("Del", "Delete the selection")}${k("W", "Wire mode (parts stay put)")}${k("S", "Flip the selected switch")}${k("0", "Fit the circuit on screen")}${k("Ctrl + Z", "Undo")}${k("Ctrl + Y", "Redo")}${k("Scroll", "Zoom")}${k("Drag empty grid", "Pan")}${k("Esc", "Deselect, cancel a wire")}${k("?", "This card")}</table>` +
-      `<div class="chp">The LED is a fixed-drop model: it drops its forward voltage (red 2.0 V, amber 2.0 V, green 2.2 V, blue 3.0 V) once current flows. Everything else is solved exactly.</div>`);
+    modal(`<h3>Shortcuts</h3>`+
+      `<table class="ckt">${k("R", "Rotate the selected part")}${k("Del", "Delete the selection")}${k("W", "Wire mode (parts stay put)")}${k("S", "Flip the selected switch")}${k("0", "Fit the circuit on screen")}${k("Ctrl + Z", "Undo")}${k("Ctrl + Y", "Redo")}${k("Scroll", "Zoom")}${k("Drag empty grid", "Pan")}${k("Esc", "Deselect, cancel a wire")}${k("?", "This card")}</table>`);
   }
   $("b-ex").onclick = openExamples; $("b-save").onclick = openSave; $("b-help").onclick = openHelp;
   $("cmodal").addEventListener("pointerdown", (e) => { if (e.target === $("cmodal") || e.target.closest(".cmx")) closeModal(); });
