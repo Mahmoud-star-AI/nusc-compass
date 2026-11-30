@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png?v=2">
+<title>C++ Compiler - NUSC Compass</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="labs.css?v=2">
+</head><body>
+<header class="vtop"><img src="../assets/emblem.png" alt=""><b>NUSC Compass</b><span>Virtual Labs</span></header>
+<main class="vl cpp">
+  <div class="top">
+    <a class="back" href="../dashboard.html#virtual-labs">&larr; Labs</a>
+    <h1>C++ Compiler</h1>
+    <div class="sp"></div>
+    <select class="sel" id="std" aria-label="C++ standard"><option>c++20</option><option>c++17</option><option>c++14</option><option>c++11</option></select>
+    <button class="run" id="run" disabled><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z" fill="#123c3d"/></svg><span>Run</span></button>
+    <button class="stop" id="stop" hidden><svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="2" fill="#ffb4b4"/></svg>Stop</button>
+  </div>
+  <div class="warn" id="warn" hidden>Best on a laptop. The compiler needs about 1 GB of memory and a 27 MB first download, so it can be slow or fail on phones.<button id="warn-x" aria-label="Dismiss">&times;</button></div>
+  <div class="load" id="load"><div class="bar"><i id="barfill"></i></div><span id="loadtxt">Preparing the compiler...</span></div>
+  <div class="ws">
+    <div class="pane edpane"><h4>main.cpp</h4>
+      <div class="ed"><div class="gut" id="gut"></div><div class="cw"><pre class="hl" id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div></div>
+    </div>
+    <div class="right">
+      <div class="pane" style="flex:0 0 150px"><h4>Input</h4><textarea id="stdin" class="io inp" spellcheck="false" placeholder="Type the program input here before you run it"></textarea></div>
+      <div class="pane" style="flex:1"><h4>Output<span class="st" id="st"></span><button type="button" class="trash" id="clear" title="Clear output" aria-label="Clear output"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 10v6M14 10v6"/></svg></button></h4><pre class="io" id="out"></pre></div>
+    </div>
+  </div>
+  <p class="lim">Limits: no try/catch, no threads, no files. Programs stop after the time limit (10 s of running time). When a program waits for input, type right in the Output panel and press Enter. Ctrl+D ends the input.</p>
+</main>
+<script src="cpp.js?v=2" type="module"></script>
+</body></html>

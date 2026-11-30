@@ -1609,3 +1609,7 @@ body[data-view="lf"] .view-lf { display: block; position: relative; height: calc
 .lx-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .lx-q .lx-chip { cursor: pointer; }
 .lx-ov { display: none; }
+
+/* Virtual Labs (hub) */
+.drawer-item[hidden] { display: none; }
+body[data-view="labs"] .view-labs { display: block; position: relative; min-height: calc(100vh - 65px); padding: 0; background: linear-gradient(180deg, #0d1b30, #142741); color: #e8f1f2; }

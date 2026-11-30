@@ -99,6 +99,10 @@ function route() {
     document.body.dataset.view = "map";
   } else if (slug === "lost-found") {
     document.body.dataset.view = "lf";
+  } else if (slug === "virtual-labs") {
+    /* Virtual Labs: Computers & AI students only */
+    if (/comput/i.test(session.faculty || "")) { document.body.dataset.view = "labs"; }
+    else { location.hash = "#home"; return; }
   } else if (slug === "ai-assistant") {
     document.body.dataset.view = "ai";
   } else {
