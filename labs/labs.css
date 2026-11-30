@@ -107,3 +107,6 @@ body[data-view="labs"] .view-labs{min-height:calc(100vh - var(--tb,76px)) !impor
  .hub-in svg{width:84px;height:84px}.hub-in h2{font-size:25px}.hub-in{gap:14px}
  .hub-code{font-size:13px;line-height:19px;left:12px;filter:blur(1.5px)}.hub-bg{filter:blur(1.5px)}
 }
+
+/* hub v6: plain diagonal split (no themed backgrounds) */
+.hub-b{background:repeating-linear-gradient(135deg,#0f1f3b 0 14px,#0d1b34 14px 28px)}
