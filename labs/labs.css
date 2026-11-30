@@ -74,3 +74,12 @@ body.cppb{height:100vh;overflow:hidden;display:flex;flex-direction:column}
 .tog:hover{background:rgba(255,255,255,.08)}
 .warn{margin-bottom:10px}
 .run[hidden],.stop[hidden]{display:none!important}.cpp.vl{padding-bottom:14px}.term{border-radius:14px;margin-top:8px}
+.ac{position:absolute;z-index:5;min-width:300px;max-width:460px;max-height:220px;overflow:auto;background:#10233f;border:1px solid rgba(255,255,255,.2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);font:13px "DejaVu Sans Mono",Consolas,monospace;padding:4px}
+.ac[hidden]{display:none}
+.ach{padding:4px 8px 6px;font:700 10.5px Inter;letter-spacing:.08em;text-transform:uppercase;color:#8fa9ad}
+.aci{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;color:#d6e2ea;cursor:pointer}
+.aci.on{background:rgba(47,155,224,.28)}
+.ak{width:18px;height:18px;border-radius:5px;display:flex;align-items:center;justify-content:center;font:700 11px Inter;flex:none}
+.ak.f{background:#2f9be0;color:#06223d}.ak.v{background:#a9e6b8;color:#0b3a22}
+.an{color:#e8f1f2}.as{color:#8fa9ad}.ar{margin-left:auto;color:#6f8b92;font-size:12px}
+.ak.s{background:#f2b277;color:#3a1d05}.ak.k{background:#c792ea;color:#2a0f45}.jump{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.jump:hover{color:#ffc3c3}
