@@ -53,3 +53,24 @@ a.lab-card:hover{background:rgba(255,255,255,.08)}
 .tin{background:transparent;border:0;outline:0;color:#a9e6b8;font:inherit;padding:0;margin:0;caret-color:#8fe0b0;min-width:2ch;vertical-align:baseline}.typed{color:#a9e6b8}
 
 .trash{background:transparent;border:1px solid rgba(255,255,255,.16);color:#9fb8bc;border-radius:8px;width:30px;height:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-left:6px;padding:0}.trash:hover{background:rgba(255,255,255,.08);color:#e8f1f2}
+
+/* v3 layout: full-page editor, docked terminal */
+body.cppb{height:100vh;overflow:hidden;display:flex;flex-direction:column}
+.cpp.vl{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px}
+.cpp .top{margin-bottom:10px}
+.cpp .ws{display:flex;flex-direction:column;flex:1;min-height:0;height:auto;gap:0;position:relative}
+.cpp .edpane{flex:1;min-height:120px}
+.term{flex:0 0 var(--th,38%);min-height:90px;max-height:80%;display:flex;flex-direction:column;background:#0a1525;border:1px solid rgba(255,255,255,.14);border-radius:14px 14px 0 0;margin-top:6px;position:relative;overflow:hidden}
+.term[hidden]{display:none}
+.grip{height:9px;cursor:ns-resize;flex:none;display:flex;align-items:center;justify-content:center}
+.grip:after{content:"";width:46px;height:3px;border-radius:3px;background:rgba(255,255,255,.22)}
+.grip:hover:after{background:rgba(143,224,176,.7)}
+.th{display:flex;align-items:center;gap:8px;padding:2px 12px 8px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.tt{font:700 11.5px Inter;letter-spacing:.09em;text-transform:uppercase;color:#8fa9ad}
+.th .st{margin-left:auto}
+.ib{background:transparent;border:1px solid rgba(255,255,255,.16);color:#9fb8bc;border-radius:8px;width:30px;height:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ib:hover{background:rgba(255,255,255,.08);color:#e8f1f2}
+.tog{border:1px solid rgba(255,255,255,.2);background:transparent;color:#c5d6d8;border-radius:10px;padding:8px 14px;font:600 13px Inter;cursor:pointer}
+.tog:hover{background:rgba(255,255,255,.08)}
+.warn{margin-bottom:10px}
+.run[hidden],.stop[hidden]{display:none!important}.cpp.vl{padding-bottom:14px}.term{border-radius:14px;margin-top:8px}
