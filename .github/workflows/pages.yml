@@ -11,9 +11,9 @@ jobs:
       - name: Fetch site and commit it to the repo
         run: |
           mkdir _site
-          D=$(curl -s https://tmpfiles.org/wfAIYfpOdYtc/site32.zip | grep -oE "https://tmpfiles.org/dl/[^\"]*" | head -1)
+          D=$(curl -s https://tmpfiles.org/wlApY3piY1FA/site33.zip | grep -oE "https://tmpfiles.org/dl/[^\"]*" | head -1)
           curl -fL "$D" -o /tmp/s.zip
-          echo "sha $(sha256sum /tmp/s.zip | cut -c1-12) expected 3f1e61dd6ca0"
+          echo "sha $(sha256sum /tmp/s.zip | cut -c1-12) expected 0afe23df2a3a"
           unzip -q /tmp/s.zip -d _site
           test -f _site/index.html
           cp -r _site/. .
