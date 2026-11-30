@@ -555,6 +555,8 @@
   document.addEventListener("keydown", (e) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ""))) return;
     const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+    if (!$("cmodal").hidden) { if (k === "escape") closeModal(); return; }
+    if (e.key === "?") { openHelp(); return; }
     if (running) { if (k === "escape") { sel = null; render(); } else if (k === "0") fit(); else if (!c && k === "s" && sel && sel.kind === "part") { const p = partById(sel.id); if (p.type === "switch") { p.props.closed = !p.props.closed; commit(); render(); } } return; }
     if (c && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if (c && k === "y") { e.preventDefault(); redo(); }
@@ -595,6 +597,90 @@
     });
   }
 
+
+  /* ---------- examples, save / open, help ---------- */
+  const EXAMPLES = [
+    { name: "LED with a resistor", note: "The resistor sets the current: (9 V − 2 V) / 330 Ω = 21.2 mA.",
+      parts: [["battery", -200, 60, 0, { v: 9 }], ["resistor", 0, -60, 0, { r: 330 }], ["led", 200, -60, 0, {}]], wires: [[0, 0, 1, 0], [1, 1, 2, 0], [2, 1, 0, 1]] },
+    { name: "Voltage divider", note: "12 V across 1 kΩ and 2 kΩ. The voltmeter reads 8 V across the 2 kΩ.",
+      parts: [["battery", -200, 60, 0, { v: 12 }], ["resistor", 0, -60, 0, { r: 1000 }], ["resistor", 200, -60, 0, { r: 2000 }], ["voltmeter", 200, -180, 0, {}], ["ground", -140, 140, 0, {}]],
+      wires: [[0, 0, 1, 0], [1, 1, 2, 0], [2, 1, 0, 1], [3, 0, 2, 0], [3, 1, 2, 1], [4, 0, 0, 1]] },
+    { name: "Resistors in parallel", note: "Two branches share the same 9 V. The battery supplies the sum of both currents.",
+      parts: [["battery", -200, 60, 0, { v: 9 }], ["resistor", 40, 0, 1, { r: 330 }], ["resistor", 200, 0, 1, { r: 470 }]], wires: [[0, 0, 1, 0], [1, 0, 2, 0], [1, 1, 2, 1], [0, 1, 1, 1]] },
+    { name: "Switch and bulb", note: "Press Run, then click the switch to turn the bulb on and off.",
+      parts: [["battery", -200, 60, 0, { v: 9 }], ["switch", -20, -60, 0, { closed: false }], ["bulb", 160, -60, 0, {}]], wires: [[0, 0, 1, 0], [1, 1, 2, 0], [2, 1, 0, 1]] },
+    { name: "Bulbs: series vs parallel", note: "Same battery, same bulbs. Compare how bright each pair glows.",
+      parts: [["battery", -300, -160, 0, { v: 9 }], ["bulb", -60, -260, 0, {}], ["bulb", 160, -260, 0, {}], ["battery", -300, 220, 0, { v: 9 }], ["bulb", 0, 160, 1, {}], ["bulb", 180, 160, 1, {}]],
+      wires: [[0, 0, 1, 0], [1, 1, 2, 0], [2, 1, 0, 1], [3, 0, 4, 0], [4, 0, 5, 0], [4, 1, 5, 1], [3, 1, 4, 1]] },
+  ];
+  function loadState(ns) { S = ns; sel = null; wf = null; runState = { burnt: {} }; hist = [snapshot()]; hi = 0; try { localStorage.setItem(DRAFT, snapshot()); } catch (e) {} fit(); chrome(); }
+  function fromExample(ex) {
+    const ns = { parts: [], wires: [], nextId: 1 }, ids = [];
+    for (const [t, x, y, rot, pr] of ex.parts) { const keep = S; S = ns; const n = newLabel(t); S = keep; const p = { id: ns.nextId++, type: t, x, y, rot, n, props: Object.assign(TYPES[t].def(), pr) }; ns.parts.push(p); ids.push(p.id); }
+    for (const [a, i, b, j] of ex.wires) ns.wires.push({ id: ns.nextId++, a: [ids[a], i], b: [ids[b], j] });
+    return ns;
+  }
+  const num = (v, d, lo, hi2) => (typeof v === "number" && isFinite(v) ? Math.min(hi2, Math.max(lo, v)) : d);
+  function sanitize(j) { // untrusted JSON in, a safe circuit out (or null)
+    if (!j || !Array.isArray(j.parts) || !Array.isArray(j.wires) || j.parts.length > 300 || j.wires.length > 600) return null;
+    const ns = { parts: [], wires: [], nextId: 1 }, ok = new Map();
+    for (const p of j.parts) {
+      if (!p || !TYPES[p.type]) return null;
+      const d = TYPES[p.type].def(), q = p.props || {}, pr = {};
+      for (const k in d) { const dv = d[k]; pr[k] = typeof dv === "boolean" ? !!q[k] : typeof dv === "number" ? num(q[k], dv, k === "pos" ? 0 : k === "vf" ? 0.1 : 0.001, k === "pos" ? 1 : 1e9) : (k === "color" && LED_COLORS[q[k]] ? q[k] : dv); }
+      if (p.type === "led" && !LED_COLORS[pr.color]) pr.color = "red";
+      const id = ns.nextId++; ok.set(p.id, id);
+      ns.parts.push({ id, type: p.type, x: snap(num(p.x, 0, -1e5, 1e5)), y: snap(num(p.y, 0, -1e5, 1e5)), rot: ((Math.round(num(p.rot, 0, 0, 3)) % 4) + 4) % 4, n: 0, props: pr });
+    }
+    const cnt = {}; for (const p of ns.parts) p.n = (cnt[p.type] = (cnt[p.type] || 0) + 1);
+    for (const w of j.wires) {
+      if (!w || !Array.isArray(w.a) || !Array.isArray(w.b) || !ok.has(w.a[0]) || !ok.has(w.b[0])) continue;
+      const pa = ns.parts.find((p) => p.id === ok.get(w.a[0])), pb = ns.parts.find((p) => p.id === ok.get(w.b[0]));
+      if (!(w.a[1] in TYPES[pa.type].pins) || !(w.b[1] in TYPES[pb.type].pins)) continue;
+      ns.wires.push({ id: ns.nextId++, a: [pa.id, +w.a[1]], b: [pb.id, +w.b[1]] });
+    }
+    return ns;
+  }
+  const SAVES = "nusc-circuit-saves";
+  const getSaves = () => { try { const a = JSON.parse(localStorage.getItem(SAVES) || "[]"); return Array.isArray(a) ? a.filter((x) => x && typeof x.name === "string" && x.data) : []; } catch (e) { return []; } };
+  const putSaves = (a) => { try { localStorage.setItem(SAVES, JSON.stringify(a)); return true; } catch (e) { return false; } };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const confirmReplace = () => !S.parts.length || confirm("Replace the circuit on the grid?");
+  function modal(html) { $("cmbody").innerHTML = html; $("cmodal").hidden = false; }
+  function closeModal() { $("cmodal").hidden = true; $("cmbody").innerHTML = ""; }
+  function openExamples() {
+    modal(`<h3>Examples</h3><p class="cmp">Pick one to load it on the grid. Then press Run.</p><div class="cex">${EXAMPLES.map((e, i) => `<button class="cexb" data-ex="${i}"><b>${e.name}</b><span>${e.note}</span></button>`).join("")}</div>`);
+    $("cmbody").querySelectorAll("[data-ex]").forEach((b) => (b.onclick = () => { if (!confirmReplace()) return; if (running) setRun(false); loadState(fromExample(EXAMPLES[+b.dataset.ex])); closeModal(); }));
+  }
+  function openSave() {
+    const list = getSaves();
+    modal(`<h3>Save and open</h3><label class="cml">Save this circuit in your browser</label><div class="cin" id="f-sv"><input id="i-sv" value="My circuit" maxlength="40" autocomplete="off" spellcheck="false"><button class="cbtn crun" id="sv-go">Save</button></div>` +
+      `<div class="cml2">Saved in this browser</div><div class="csl">${list.length ? list.map((x, i) => `<div class="csr"><span>${esc(x.name)}</span><button class="cbtn" data-open="${i}">Open</button><button class="cbtn" data-del="${i}">Delete</button></div>`).join("") : '<div class="cmp">Nothing saved yet.</div>'}</div>` +
+      `<div class="cml2">Files</div><div class="crow2" style="margin:6px 0 0"><button class="cbtn" id="sv-dl">Download .json</button><button class="cbtn" id="sv-up">Open .json file</button></div><div class="cmp" id="sv-msg"></div>`);
+    const msg = (t) => ($("sv-msg").textContent = t);
+    $("i-sv").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") $("sv-go").click(); };
+    $("sv-go").onclick = () => { const name = $("i-sv").value.trim().slice(0, 40) || "My circuit", a = getSaves().filter((x) => x.name !== name); a.unshift({ name, data: JSON.parse(snapshot()), at: Date.now() }); if (putSaves(a.slice(0, 20))) openSave(), $("sv-msg").textContent = "Saved as " + name + "."; else msg("Could not save. Browser storage is full or blocked."); };
+    $("cmbody").querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { const ns = sanitize(list[+b.dataset.open].data); if (!ns) return msg("That save could not be read."); if (!confirmReplace()) return; if (running) setRun(false); loadState(ns); closeModal(); }));
+    $("cmbody").querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { const a = getSaves(); a.splice(+b.dataset.del, 1); putSaves(a); openSave(); }));
+    $("sv-dl").onclick = () => { const blob = new Blob([JSON.stringify({ app: "nusc-circuit", v: 1, parts: S.parts, wires: S.wires }, null, 1)], { type: "application/json" }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "circuit.json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    $("sv-up").onclick = () => $("cfile").click();
+  }
+  $("cfile").onchange = (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    if (f.size > 2e6) { alert("That file is too large to be a circuit."); return; }
+    const rd = new FileReader();
+    rd.onload = () => { let ns = null; try { ns = sanitize(JSON.parse(rd.result)); } catch (er) {} if (!ns) { alert("That file is not a circuit from this simulator."); return; } if (!confirmReplace()) return; if (running) setRun(false); loadState(ns); closeModal(); };
+    rd.readAsText(f);
+  };
+  function openHelp() {
+    const k = (a, b) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`;
+    modal(`<h3>How to use it</h3><div class="chp"><b>Build.</b> Drag a part onto the grid, or click it to drop it in. Drag from a pin (small dot) to another pin to draw a wire. Click a part or wire to select it.<br><b>Run.</b> Press Run. Yellow dots show the current. Click a switch to flip it. Drag the pot slider to change it live.</div>` +
+      `<table class="ckt">${k("R", "Rotate the selected part")}${k("Del", "Delete the selection")}${k("W", "Wire mode (parts stay put)")}${k("S", "Flip the selected switch")}${k("0", "Fit the circuit on screen")}${k("Ctrl + Z", "Undo")}${k("Ctrl + Y", "Redo")}${k("Scroll", "Zoom")}${k("Drag empty grid", "Pan")}${k("Esc", "Deselect, cancel a wire")}${k("?", "This card")}</table>` +
+      `<div class="chp">The LED is a fixed-drop model: it drops its forward voltage (red 2.0 V, amber 2.0 V, green 2.2 V, blue 3.0 V) once current flows. Everything else is solved exactly.</div>`);
+  }
+  $("b-ex").onclick = openExamples; $("b-save").onclick = openSave; $("b-help").onclick = openHelp;
+  $("cmodal").addEventListener("pointerdown", (e) => { if (e.target === $("cmodal") || e.target.closest(".cmx")) closeModal(); });
+
   /* ---------- start ---------- */
   buildBar(); buildPalette();
   $("b-run").onclick = () => setRun(!running); $("b-reset").onclick = () => { runState = { burnt: {} }; render(); };
@@ -605,5 +691,5 @@
   if (S.parts.length) { fit(); } else render();
   window.addEventListener("resize", () => render());
   if (window.innerWidth < 900) { $("cwarn").hidden = false; $("cwarn-x").onclick = () => ($("cwarn").hidden = true); }
-  window.__cs = { get state() { return S; }, get res() { return res; }, setRun, solve: () => { const r = running; running = true; const o = solve(); running = r; return o; }, addPart, addWire, fit, TYPES };
+  window.__cs = { loadExample: (i) => loadState(fromExample(EXAMPLES[i])), EXAMPLES, sanitize, get state() { return S; }, get res() { return res; }, setRun, solve: () => { const r = running; running = true; const o = solve(); running = r; return o; }, addPart, addWire, fit, TYPES };
 })();

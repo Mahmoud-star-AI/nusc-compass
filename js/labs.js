@@ -14,7 +14,7 @@
   const CIRC = '<svg viewBox="0 0 64 64" fill="none" stroke="#d9efe9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 32h12"/><path d="M18 32l4-9 6 18 6-18 4 9"/><path d="M38 32h8"/><circle cx="52" cy="32" r="6"/><path d="M52 14v12M52 38v12"/></svg>';
   const tb = () => { const t = document.querySelector(".topbar"); if (t) root.style.setProperty("--tb", t.offsetHeight + "px"); };
   tb(); window.addEventListener("resize", tb);
-  root.innerHTML = '<link rel="stylesheet" href="labs/labs.css?v=6"><div class="hub">' +
+  root.innerHTML = '<link rel="stylesheet" href="labs/labs.css?v=7"><div class="hub">' +
     '<a class="hub-p hub-a" href="labs/cpp.html?v=4" aria-label="C++ Compiler"><div class="hub-in">' + CODE + '<h2>C++ Compiler</h2></div></a>' +
-    '<div class="hub-p hub-b"><div class="hub-in off">' + CIRC + '<h2>Circuit Simulator</h2><span class="hub-soon">Soon</span></div></div></div>';
+    '<a class="hub-p hub-b" href="labs/circuit.html?v=3" aria-label="Circuit Simulator"><div class="hub-in">' + CIRC + '<h2>Circuit Simulator</h2></div></a></div>';
 })();

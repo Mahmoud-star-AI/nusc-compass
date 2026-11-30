@@ -110,3 +110,5 @@ body[data-view="labs"] .view-labs{min-height:calc(100vh - var(--tb,76px)) !impor
 
 /* hub v6: plain diagonal split (no themed backgrounds) */
 .hub-b{background:repeating-linear-gradient(135deg,#0f1f3b 0 14px,#0d1b34 14px 28px)}
+
+.hub-b:hover{background:#0f2736}

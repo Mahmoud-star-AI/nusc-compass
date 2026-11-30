@@ -3,8 +3,8 @@
 <link rel="icon" type="image/png" href="../assets/favicon.png?v=2">
 <title>Circuit Simulator - NUSC Compass</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="labs.css?v=6">
-<link rel="stylesheet" href="circuit.css?v=2">
+<link rel="stylesheet" href="labs.css?v=7">
+<link rel="stylesheet" href="circuit.css?v=3">
 </head><body class="cirb">
 <header class="vtop"><img src="../assets/emblem.png" alt=""><b>NUSC Compass</b><span>Virtual Labs</span></header>
 <div class="cs">
@@ -13,6 +13,7 @@
     <h1>Circuit Simulator</h1>
     <div class="cbar" id="cbar"></div>
     <div class="csp"></div>
+    <button class="cbtn" id="b-ex" title="Example circuits">Examples</button><button class="cbtn" id="b-save" title="Save and open">Save</button><button class="cbtn chelp" id="b-help" title="Help (?)">?</button>
     <button class="cbtn" id="b-clear" title="Remove everything"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg>Clear</button>
     <button class="cbtn" id="b-reset" hidden title="Bring burnt-out parts back">Reset</button>
     <button class="cbtn crun" id="b-run" title="Run the circuit"><svg viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor"/></svg><span>Run</span></button>
@@ -30,5 +31,7 @@
   </div>
   <div class="csb" id="csb"></div>
 </div>
-<script src="circuit.js?v=2"></script>
+<div class="cmodal" id="cmodal" hidden><div class="cmbox"><button class="cmx" aria-label="Close">&times;</button><div id="cmbody"></div></div></div>
+<input type="file" id="cfile" accept=".json,application/json" hidden>
+<script src="circuit.js?v=3"></script>
 </body></html>
