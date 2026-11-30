@@ -4,7 +4,7 @@
 <title>Circuit Simulator - NUSC Compass</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="labs.css?v=6">
-<link rel="stylesheet" href="circuit.css?v=1">
+<link rel="stylesheet" href="circuit.css?v=2">
 </head><body class="cirb">
 <header class="vtop"><img src="../assets/emblem.png" alt=""><b>NUSC Compass</b><span>Virtual Labs</span></header>
 <div class="cs">
@@ -14,13 +14,15 @@
     <div class="cbar" id="cbar"></div>
     <div class="csp"></div>
     <button class="cbtn" id="b-clear" title="Remove everything"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg>Clear</button>
-    <button class="cbtn crun" id="b-run" disabled title="Added in the next step"><svg viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor"/></svg>Run</button>
+    <button class="cbtn" id="b-reset" hidden title="Bring burnt-out parts back">Reset</button>
+    <button class="cbtn crun" id="b-run" title="Run the circuit"><svg viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor"/></svg><span>Run</span></button>
   </div>
   <div class="cwarn" id="cwarn" hidden>Best on a laptop. Drawing circuits with a mouse is much easier than on a phone.<button id="cwarn-x" aria-label="Dismiss">&times;</button></div>
   <div class="cmain">
     <aside class="cpal" id="cpal"></aside>
     <div class="ccv" id="ccv">
-      <svg id="csvg" xmlns="http://www.w3.org/2000/svg"><g id="cworld"></g></svg>
+      <svg id="csvg" xmlns="http://www.w3.org/2000/svg"><defs><filter id="cglow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="9"/></filter></defs><g id="cworld"></g></svg>
+      <div class="cwl" id="cwl"></div>
       <div class="cempty" id="cempty"><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#3b6bb5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 32h14l4-10 8 20 8-20 4 10h14"/></svg><b>Start your circuit</b><span>Drag a part from the left onto the grid</span></div>
       <div class="ctip" id="ctip" hidden></div>
     </div>
@@ -28,5 +30,5 @@
   </div>
   <div class="csb" id="csb"></div>
 </div>
-<script src="circuit.js?v=1"></script>
+<script src="circuit.js?v=2"></script>
 </body></html>

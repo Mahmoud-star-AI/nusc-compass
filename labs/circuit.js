@@ -1,4 +1,4 @@
-/* NUSC Compass - Circuit Simulator (step 1: editor). Pure SVG, no libraries. */
+/* NUSC Compass - Circuit Simulator (editor + live solver). Pure SVG, no libraries. */
 (function () {
   "use strict";
   const G = 20, NS = "http://www.w3.org/2000/svg";
@@ -12,7 +12,7 @@
     resistor:  { name: "Resistor",          pre: "R",   pins: TWO, def: () => ({ r: 330 }) },
     led:       { name: "LED",               pre: "LED", pins: TWO, def: () => ({ color: "red", vf: 2.0, imax: 30 }) },
     switch:    { name: "Switch",            pre: "S",   pins: TWO, def: () => ({ closed: false }) },
-    bulb:      { name: "Bulb",              pre: "B",   pins: TWO, def: () => ({ r: 60, rated: 0.6 }) },
+    bulb:      { name: "Bulb",              pre: "B",   pins: TWO, def: () => ({ r: 54, rated: 1.5 }) },
     rheo:      { name: "Variable resistor", pre: "RV",  pins: TWO, def: () => ({ rmax: 1000, pos: 0.5 }) },
     ground:    { name: "Ground",            pre: "GND", pins: [[0, 0]], def: () => ({}) },
     voltmeter: { name: "Voltmeter",         pre: "VM",  pins: TWO, def: () => ({}) },
@@ -33,6 +33,7 @@
   let wireMode = false;
   let wf = null; // wiring: {pid, i, click:false, moved:false, px, py}
   let drag = null, pan = null;
+  let running = false, res = null, runState = { burnt: {} }, dots = [];
   const DRAFT = "nusc-circuit-draft";
 
   /* ---------- helpers ---------- */
@@ -70,10 +71,10 @@
   /* ---------- drawing parts ---------- */
   const LN = 'class="cln"';
   function body(p) {
-    const t = p.type, q = p.props;
+    const t = p.type, q = p.props, lv = running && res && res.parts ? res.parts[p.id] : null;
     const lead = (a, b) => `<path ${LN} d="M-60 0H${a}M${b} 0H60"/>`;
     switch (t) {
-      case "resistor": return lead(-30, 30) + `<polyline ${LN} points="-30,0 -25,0 -20,-12 -10,12 0,-12 10,12 20,-12 25,0 30,0"/>`;
+      case "resistor": return lead(-30, 30) + `<polyline ${LN}${lv && lv.p > 0.25 ? ' style="stroke:#ffb347"' : ""} points="-30,0 -25,0 -20,-12 -10,12 0,-12 10,12 20,-12 25,0 30,0"/>`;
       case "rheo": {
         const ax = -30 + 60 * q.pos;
         return lead(-30, 30) + `<polyline ${LN} points="-30,0 -25,0 -20,-12 -10,12 0,-12 10,12 20,-12 25,0 30,0"/><path class="cln2" style="stroke:#ffd36b" d="M${ax} -46V-16M${ax - 7} -24l7 8 7 -8"/>`;
@@ -81,14 +82,20 @@
       case "battery": return lead(-8, 8) + `<path ${LN} d="M-8 -22V22"/><path class="cln" stroke-width="6" d="M8 -12V12"/>`;
       case "led": {
         const c = LED_COLORS[q.color][2];
-        return lead(-18, 18) + `<polygon ${LN} points="-18,-20 -18,20 18,0" fill="#0a1630" style="stroke:${c}"/><path class="cln" style="stroke:${c}" d="M18 -20V20"/><path class="cln2" style="stroke:${c}" d="M26 -20l14 -10M32 -8l14 -10"/>`;
+        if (lv && lv.burnt) return lead(-18, 18) + `<polygon ${LN} points="-18,-20 -18,20 18,0" fill="#0a1630" style="stroke:#6b7a99"/><path class="cln" style="stroke:#6b7a99" d="M18 -20V20"/><path class="cln" style="stroke:#ff6b6b" d="M-8 -9L8 9M8 -9L-8 9"/>`;
+        const b = lv ? lv.bright : 0, glow = b > 0 ? `<circle cx="6" cy="-2" r="30" style="fill:${c}" opacity="${(0.6 * b).toFixed(3)}" filter="url(#cglow)"/>` : "";
+        return glow + lead(-18, 18) + `<polygon ${LN} points="-18,-20 -18,20 18,0" fill="${b > 0 ? c : "#0a1630"}" fill-opacity="${b > 0 ? (0.2 + 0.7 * b).toFixed(3) : 1}" style="stroke:${c}"/><path class="cln" style="stroke:${c}" d="M18 -20V20"/><path class="cln2" style="stroke:${c}" d="M26 -20l14 -10M32 -8l14 -10"/>`;
       }
       case "switch": {
         const col = q.closed ? "#8fe0b0" : "#7fb6ff";
         return lead(-26, 26) + `<circle cx="-26" cy="0" r="4" fill="#0a1630" stroke="#7fb6ff" stroke-width="3"/><circle cx="26" cy="0" r="4" fill="#0a1630" stroke="#7fb6ff" stroke-width="3"/>` +
           (q.closed ? `<path class="cln" style="stroke:${col}" d="M-22 -1L22 -1"/>` : `<path class="cln" d="M-22 -2L18 -26"/>`);
       }
-      case "bulb": return lead(-22, 22) + `<circle ${LN} cx="0" cy="0" r="22" fill="#0a1630"/><path class="cln2" d="M-15 -15L15 15M15 -15L-15 15"/>`;
+      case "bulb": {
+        if (lv && lv.burnt) return lead(-22, 22) + `<circle ${LN} cx="0" cy="0" r="22" fill="#0a1630" style="stroke:#6b7a99"/><path class="cln2" style="stroke:#6b7a99" d="M-15 -15L-4 -4M15 15L4 4M15 -15L-15 15"/><path class="cln2" style="stroke:#ff6b6b" d="M-6 -22L6 22"/>`;
+        const b = lv ? lv.bright : 0, glow = b > 0 ? `<circle cx="0" cy="0" r="40" style="fill:#ffd36b" opacity="${(0.55 * b).toFixed(3)}" filter="url(#cglow)"/>` : "";
+        return glow + lead(-22, 22) + `<circle ${LN} cx="0" cy="0" r="22" fill="${b > 0 ? "#ffd36b" : "#0a1630"}" fill-opacity="${b > 0 ? (0.15 + 0.75 * b).toFixed(3) : 1}" style="stroke:${b > 0 ? "#ffd36b" : "#7fb6ff"}"/><path class="cln2" style="stroke:${b > 0.5 ? "#fff3c4" : "#7fb6ff"}" d="M-15 -15L15 15M15 -15L-15 15"/>`;
+      }
       case "ground": return `<path ${LN} d="M0 0V12M-20 12H20M-13 20H13M-6 28H6"/>`;
       case "voltmeter": case "ammeter": return lead(-22, 22) + `<circle ${LN} cx="0" cy="0" r="22" fill="#0a1630"/><g transform="rotate(${-p.rot * 90})"><text x="0" y="7" text-anchor="middle" fill="#7fb6ff" font-size="20" font-weight="700" font-family="Inter,sans-serif">${t === "voltmeter" ? "V" : "A"}</text></g>`;
     }
@@ -127,9 +134,147 @@
   }
   const pts = (arr) => arr.map((q) => q[0] + "," + q[1]).join(" ");
 
+  /* ---------- solver: Modified Nodal Analysis, exact for linear parts ---------- */
+  const eng = (x, u) => {
+    const a = Math.abs(x); if (a < 1e-12) return "0 " + u;
+    const P = [[1e-9, "n"], [1e-6, "µ"], [1e-3, "m"], [1, ""], [1e3, "k"], [1e6, "M"]]; let b = P[0];
+    for (const q of P) if (a >= q[0] * 0.9995) b = q;
+    return +(x / b[0]).toPrecision(3) + " " + b[1] + u;
+  };
+  const engV = (x) => eng(x, "V"), engA = (x) => eng(x, "A"), engW = (x) => eng(x, "W");
+  function gauss(A, z) {
+    const n = z.length;
+    for (let c = 0; c < n; c++) {
+      let m = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+      if (Math.abs(A[m][c]) < 1e-18) return null;
+      if (m !== c) { [A[m], A[c]] = [A[c], A[m]]; [z[m], z[c]] = [z[c], z[m]]; }
+      for (let r = c + 1; r < n; r++) { const f = A[r][c] / A[c][c]; if (!f) continue; for (let k = c; k < n; k++) A[r][k] -= f * A[c][k]; z[r] -= f * z[c]; }
+    }
+    const x = new Array(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) { let s = z[r]; for (let k = r + 1; k < n; k++) s -= A[r][k] * x[k]; x[r] = s / A[r][r]; }
+    return x;
+  }
+  const LED_RS = 1e-3; // 1 milliohm so parallel LEDs share current; changes a 2 V drop by about 20 microvolts
+  function solve() {
+    const parts = S.parts, out = { ok: false, parts: {}, wireI: {}, warn: [] };
+    if (!parts.length) { out.empty = true; out.warn.push({ t: "info", m: "Add parts to the grid, then press Run." }); return out; }
+    const par = {}, find = (k) => { if (!(k in par)) par[k] = k; while (par[k] !== k) { par[k] = par[par[k]]; k = par[k]; } return k; };
+    const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) par[a] = b; };
+    const K = (pid, i) => pid + ":" + i;
+    parts.forEach((p) => TYPES[p.type].pins.forEach((_, i) => find(K(p.id, i))));
+    for (const w of S.wires) if (partById(w.a[0]) && partById(w.b[0])) uni(K(w.a[0], w.a[1]), K(w.b[0], w.b[1]));
+    const grounds = parts.filter((p) => p.type === "ground"), bats = parts.filter((p) => p.type === "battery");
+    grounds.slice(1).forEach((g) => uni(K(grounds[0].id, 0), K(g.id, 0)));
+    const refKey = grounds.length ? K(grounds[0].id, 0) : bats.length ? K(bats[0].id, 1) : K(parts[0].id, 0), refRoot = find(refKey);
+    const map = new Map(); let N = 0;
+    const nid = (pid, i) => { const r = find(K(pid, i)); if (r === refRoot) return -1; if (!map.has(r)) map.set(r, N++); return map.get(r); };
+    const els = parts.filter((p) => TYPES[p.type].pins.length === 2).map((p) => ({ p, a: nid(p.id, 0), b: nid(p.id, 1) }));
+    for (const id in runState.burnt) if (!partById(+id)) delete runState.burnt[id];
+    const burnt = runState.burnt, leds = els.filter((e) => e.p.type === "led");
+    const rOf = (p) => p.type === "resistor" ? p.props.r : p.type === "bulb" ? p.props.r : p.type === "rheo" ? p.props.rmax * p.props.pos : 0;
+    let sol = null, short = null, on = new Set();
+    const build = () => {
+      const Rs = [], Vs = [];
+      for (const e of els) {
+        const p = e.p;
+        if (p.type === "resistor" || p.type === "rheo" || (p.type === "bulb" && !burnt[p.id])) Rs.push({ e, g: 1 / Math.max(rOf(p), 1e-3) });
+        else if (p.type === "battery") Vs.push({ e, V: p.props.v, rs: 0 });
+        else if (p.type === "ammeter" || (p.type === "switch" && p.props.closed)) Vs.push({ e, V: 0, rs: 0 });
+        else if (p.type === "led" && on.has(p.id) && !burnt[p.id]) Vs.push({ e, V: p.props.vf, rs: LED_RS });
+      }
+      // a loop made only of ideal sources and wires has no unique answer: short circuit
+      const sp = {}, sf = (k) => { if (!(k in sp)) sp[k] = k; while (sp[k] !== k) { sp[k] = sp[sp[k]]; k = sp[k]; } return k; };
+      const act = [];
+      for (const v of Vs) {
+        const a = v.e.a < 0 ? N : v.e.a, b = v.e.b < 0 ? N : v.e.b;
+        if (a === b) { if (v.V !== 0 && !v.rs) return { short: v.e.p }; if (v.V !== 0) { act.push(v); continue; } v.flat = true; continue; }
+        if (!v.rs) { const ra = sf(a), rb = sf(b); if (ra === rb) return { short: v.e.p }; sp[ra] = rb; }
+        act.push(v);
+      }
+      const M = act.length, n = N + M, A = Array.from({ length: n }, () => new Array(n).fill(0)), z = new Array(n).fill(0);
+      for (let i = 0; i < N; i++) A[i][i] += 1e-12;
+      for (const r of Rs) { const { a, b } = r.e; if (a >= 0) A[a][a] += r.g; if (b >= 0) A[b][b] += r.g; if (a >= 0 && b >= 0) { A[a][b] -= r.g; A[b][a] -= r.g; } }
+      act.forEach((v, k) => { const { a, b } = v.e, row = N + k; if (a >= 0) { A[row][a] += 1; A[a][row] += 1; } if (b >= 0) { A[row][b] -= 1; A[b][row] -= 1; } A[row][row] -= v.rs; z[row] = v.V; });
+      const x = gauss(A, z); if (!x) return { short: els[0].p };
+      return { x, act, Rs, vflat: Vs.filter((v) => v.flat) };
+    };
+    const vAt = (x, i) => (i < 0 ? 0 : x[i]);
+    for (let outer = 0; outer <= leds.length + els.length; outer++) {
+      on = new Set(); sol = null;
+      for (let it = 0; it < 80; it++) {
+        const r = build(); if (r.short) { short = r.short; sol = null; break; }
+        sol = r; let ch = false;
+        for (const e of leds) {
+          if (burnt[e.p.id]) continue;
+          const vd = vAt(r.x, e.a) - vAt(r.x, e.b);
+          if (on.has(e.p.id)) { const k = r.act.findIndex((v) => v.e === e); if (k >= 0 && r.x[N + k] < -1e-12) { on.delete(e.p.id); ch = true; } }
+          else if (vd > e.p.props.vf + 1e-9) { on.add(e.p.id); ch = true; }
+        }
+        if (!ch) break;
+      }
+      if (!sol) break;
+      let newBurn = false;
+      for (const v of sol.act) {
+        if (v.e.p.type === "led") { const i = sol.x[N + sol.act.indexOf(v)]; if (i > v.e.p.props.imax / 1000) { burnt[v.e.p.id] = { kind: "led", i }; newBurn = true; } }
+      }
+      for (const r of sol.Rs) {
+        const p = r.e.p; if (p.type === "bulb") { const vd = vAt(sol.x, r.e.a) - vAt(sol.x, r.e.b), pw = vd * vd * r.g; if (pw > 2 * p.props.rated) { burnt[p.id] = { kind: "bulb", p: pw }; newBurn = true; } }
+      }
+      if (!newBurn) break;
+    }
+    if (short || !sol) {
+      out.short = true; out.warn.push({ t: "err", m: "Short circuit: nothing limits the current here. Add a resistor in the loop or remove the wire." });
+      for (const id in burnt) out.warn.push({ t: "err", m: partLabel(+id) + " burnt out." });
+      return out;
+    }
+    const x = sol.x; out.ok = true;
+    const I = {}, nodeSum = new Array(N).fill(0);
+    sol.Rs.forEach((r) => { I[r.e.p.id] = (vAt(x, r.e.a) - vAt(x, r.e.b)) * r.g; });
+    sol.act.forEach((v, k) => { I[v.e.p.id] = x[N + k]; });
+    for (const e of els) {
+      const p = e.p, vd = vAt(x, e.a) - vAt(x, e.b), i = I[p.id] || 0;
+      const o = { vd, i, p: vd * i, bright: 0, burnt: !!burnt[p.id], on: false };
+      if (p.type === "led") { o.on = on.has(p.id) && !o.burnt && i > 1e-9; o.bright = o.on ? Math.min(1, i / 0.02) : 0; if (o.burnt) { o.i = 0; o.p = 0; } }
+      if (p.type === "bulb") { if (o.burnt) { o.i = 0; o.p = 0; } else o.bright = Math.min(1, o.p / p.props.rated); }
+      if (p.type === "voltmeter") { o.i = 0; o.p = 0; }
+      if (e.a >= 0) nodeSum[e.a] += o.i; if (e.b >= 0) nodeSum[e.b] -= o.i;
+      if (Math.abs(o.i) < 1e-9) { o.i = 0; o.p = 0; if (p.type === "led") o.on = false, o.bright = 0; }
+      out.parts[p.id] = o;
+    }
+    out.nodes = N; out.kcl = nodeSum.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
+    let sup = 0, used = 0; for (const id in out.parts) { const pp = out.parts[id]; if (pp.p < 0) sup -= pp.p; else used += pp.p; }
+    out.sup = sup; out.used = used;
+    // wire currents: spread each part's pin current over a spanning tree of the wire graph
+    const adj = {}, s = {};
+    const add = (k, w, side) => { (adj[k] = adj[k] || []).push([w, side]); };
+    for (const w of S.wires) { if (!partById(w.a[0]) || !partById(w.b[0])) continue; add(K(w.a[0], w.a[1]), w, 0); add(K(w.b[0], w.b[1]), w, 1); }
+    for (const e of els) { const o = out.parts[e.p.id]; s[K(e.p.id, 0)] = -o.i; s[K(e.p.id, 1)] = o.i; }
+    const seen = new Set();
+    for (const start in adj) {
+      if (seen.has(start)) continue;
+      const order = [], pe = {}; seen.add(start); const st = [start];
+      while (st.length) { const k = st.pop(); order.push(k); for (const [w, side] of adj[k]) { const o = side === 0 ? K(w.b[0], w.b[1]) : K(w.a[0], w.a[1]); if (!seen.has(o)) { seen.add(o); pe[o] = [w, side === 0 ? 1 : -1, k]; st.push(o); } } }
+      const acc = {}; for (const k of order) acc[k] = s[k] || 0;
+      for (let q = order.length - 1; q > 0; q--) { const k = order[q], [w, sg, parent] = pe[k]; out.wireI[w.id] = (out.wireI[w.id] || 0) - sg * acc[k]; if (Math.abs(out.wireI[w.id]) < 1e-9) out.wireI[w.id] = 0; acc[parent] += acc[k]; }
+    }
+    // warnings
+    for (const id in burnt) { const b = burnt[id], pl = partLabel(+id); out.warn.push({ t: "err", m: b.kind === "led" ? pl + " burnt out: it would carry " + engA(b.i) + ", more than its " + eng(partById(+id).props.imax / 1000, "A") + " limit. Fix the circuit, then press Reset." : pl + " blown: it would run at " + engW(b.p) + ", far above its " + engW(partById(+id).props.rated) + " rating. Fix the circuit, then press Reset." }); }
+    for (const p of parts) { const o = out.parts[p.id]; if (!o) continue;
+      if (p.type === "resistor" && o.p > 0.25) out.warn.push({ t: "warn", m: partLabel(p.id) + " dissipates " + engW(o.p) + ", above the common 1/4 W rating. It would get hot." });
+      if (p.type === "bulb" && !o.burnt && o.p > p.props.rated) out.warn.push({ t: "warn", m: partLabel(p.id) + " is over-driven: " + engW(o.p) + " against " + engW(p.props.rated) + " rated." });
+    }
+    const anyI = Object.values(out.parts).some((o) => Math.abs(o.i) > 1e-9);
+    if (!bats.length) out.warn.push({ t: "info", m: "No battery yet. Add one to power the circuit." });
+    else if (!anyI && !Object.keys(burnt).length) out.warn.push({ t: "info", m: "Open circuit: no current flows. Check for an open switch or a missing wire." });
+    return out;
+  }
+  function partLabel(id) { const p = partById(id); return p ? labelOf(p) : "Part"; }
+
   /* ---------- render ---------- */
   function render() {
+    res = running ? solve() : null;
     world.textContent = "";
+    dots = [];
     world.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
     cv.style.backgroundSize = `${G * view.k}px ${G * view.k}px`;
     cv.style.backgroundPosition = `${view.x - 0.5}px ${view.y - 0.5}px`;
@@ -142,6 +287,8 @@
       const path = route(pinPos(pa, w.a[1]), pinPos(pb, w.b[1]));
       const s = sel && sel.kind === "wire" && sel.id === w.id;
       el("polyline", { points: pts(path), class: "cwire" + (s ? " sel" : "") }, gw);
+      const fi = running && res && res.ok ? res.wireI[w.id] || 0 : 0;
+      if (Math.abs(fi) > 1e-9) { const gd = el("g", { class: "cdots" }, gw), segs = [], cum = [0]; for (let q = 0; q < path.length - 1; q++) { const l = Math.hypot(path[q + 1][0] - path[q][0], path[q + 1][1] - path[q][1]); segs.push(l); cum.push(cum[q] + l); } const len = cum[cum.length - 1], n = Math.max(1, Math.floor(len / 24)); if (len > 0) dots.push({ path, cum, len, n, sp: 24 * 0 + Math.min(170, 22 + 40 * Math.log10(1 + Math.abs(fi) * 1000)) * (fi > 0 ? 1 : -1), cs: Array.from({ length: n }, () => el("circle", { r: 3.6, class: "cdot2" }, gd)) }); }
       const h = el("polyline", { points: pts(path), class: "cwhit" }, gw); h.dataset.wire = w.id;
     }
     if (wf) {
@@ -161,6 +308,10 @@
       const odd = p.rot % 2 === 1, v = valueText(p);
       const t = el("text", { class: "clbl", x: odd ? p.x + 34 : p.x, y: odd ? p.y - 2 : p.y - (p.type === "battery" ? 48 : p.type === "rheo" ? 56 : 36), "text-anchor": odd ? "start" : "middle" }, gl);
       t.style.pointerEvents = "none";
+      if (running && res && res.ok && res.parts[p.id] && p.type !== "ground") {
+        const lo = res.parts[p.id], lt = el("text", { class: "clv", x: odd ? p.x + 34 : p.x, y: odd ? p.y + 16 : p.y + 50, "text-anchor": odd ? "start" : "middle" }, gl); lt.style.pointerEvents = "none";
+        lt.textContent = p.type === "voltmeter" ? engV(lo.vd) : p.type === "ammeter" ? engA(lo.i) : p.type === "switch" ? engA(lo.i) : engV(lo.vd) + " · " + engA(Math.abs(lo.i));
+      }
       if (p.type === "ground") t.setAttribute("y", p.y - 8), t.setAttribute("x", p.x + 0), t.textContent = "";
       else t.innerHTML = labelOf(p) + (v ? '  <tspan class="v">' + v + "</tspan>" : "");
       if (p.type === "battery") { const pl = el("text", { x: pinPosPlus(p)[0], y: pinPosPlus(p)[1], fill: "#9bb3d9", "font-size": 16, "font-weight": 700, "text-anchor": "middle", "font-family": "Inter,sans-serif" }, gl); pl.textContent = "+"; pl.style.pointerEvents = "none"; }
@@ -172,7 +323,7 @@
       if (cnt[k] >= 2) el("circle", { cx: x, cy: y, r: 5, class: "cjn" }, gpin);
       if (wf) { const near = pinNear(wf.px, wf.py, wf.pid, wf.i); if (near && near[0] === p.id && near[1] === i) { dot.setAttribute("r", 6); dot.classList.add("hot"); } else if (!cnt[k]) dot.setAttribute("r", 4.5); }
     });
-    chrome();
+    chrome(); updateLive();
   }
   function pinPosPlus(p) { // "+" marker above the anode side (pin 0)
     let [x, y] = [-22, -28]; for (let r = 0; r < p.rot; r++) { const t = x; x = -y; y = t; } return [p.x + x, p.y + y];
@@ -204,9 +355,11 @@
     const u = $("b-undo"); if (!u) return;
     u.disabled = hi <= 0; $("b-redo").disabled = hi >= hist.length - 1;
     $("b-wire").classList.toggle("on", wireMode);
-    $("b-del").disabled = !sel; $("b-rot").disabled = !(sel && sel.kind === "part");
+    $("b-del").disabled = running || !sel; $("b-rot").disabled = running || !(sel && sel.kind === "part");
+    if (running) { u.disabled = true; $("b-redo").disabled = true; $("b-wire").disabled = true; } else $("b-wire").disabled = false;
+    $("b-clear").disabled = running;
     $("cempty").style.display = S.parts.length ? "none" : "flex";
-    $("csb").innerHTML = `<span><i class="cdot"></i>Editing</span><span>${S.parts.length} ${S.parts.length === 1 ? "part" : "parts"} · ${S.wires.length} ${S.wires.length === 1 ? "wire" : "wires"}</span><span>Grid snap on</span><span class="fl"></span><span>${wf ? "Click a pin to finish the wire · Esc cancels" : "Drag from a pin to another pin to draw a wire"}</span>`;
+    $("csb").innerHTML = `<span><i class="cdot${running ? (res && res.short ? " bad" : " cdlive") : ""}"></i>${running ? (res && res.short ? "Short circuit" : "Running") : "Editing"}</span><span>${S.parts.length} ${S.parts.length === 1 ? "part" : "parts"} · ${S.wires.length} ${S.wires.length === 1 ? "wire" : "wires"}</span><span>Grid snap on</span><span class="fl"></span><span>${running ? "Click a switch to flip it · drag the pot slider · Stop to edit" : wf ? "Click a pin to finish the wire · Esc cancels" : "Drag from a pin to another pin to draw a wire"}</span>`;
     if (!skipProps) props();
   }
 
@@ -222,11 +375,11 @@
   function props() {
     const pn = $("cpn");
     if (!sel) {
-      pn.innerHTML = `<h4>Circuit</h4><div class="ccard"><small>Parts</small>${S.parts.length ? S.parts.map(labelOf).join(" · ") : "None yet"}</div>` +
-        `<h4 style="margin-top:18px">How it works</h4><div class="ccard">Drag a part from the left onto the grid.<br>Drag from a pin (the small dot) to another pin to draw a wire.<br>Click a part to edit its value.<br><br><b>R</b> rotate · <b>Del</b> delete · <b>W</b> wire mode · <b>0</b> fit · <b>Ctrl+Z</b> undo</div>`;
+      pn.innerHTML = `<div id="clive"></div><div class="hm"><h4>Circuit</h4><div class="ccard"><small>Parts</small>${S.parts.length ? S.parts.map(labelOf).join(" · ") : "None yet"}</div>` +
+        `<h4 style="margin-top:18px">How it works</h4><div class="ccard">Drag a part from the left onto the grid.<br>Drag from a pin (the small dot) to another pin to draw a wire.<br>Click a part to edit its value.<br><br><b>R</b> rotate · <b>Del</b> delete · <b>W</b> wire mode · <b>0</b> fit · <b>Ctrl+Z</b> undo</div></div>`;
       return;
     }
-    if (sel.kind === "wire") { pn.innerHTML = `<h4>Selected</h4><div class="tt">Wire</div><div class="sub">Joins two pins.</div><div class="crow2"><button class="cbtn" id="p-del">${ib("del")}Delete</button></div>`; $("p-del").onclick = delSel; return; }
+    if (sel.kind === "wire") { pn.innerHTML = `<h4>Selected</h4><div class="tt">Wire</div><div class="sub">Joins two pins.</div><div id="clive"></div><div class="crow2"><button class="cbtn" id="p-del">${ib("del")}Delete</button></div>`; $("p-del").onclick = delSel; return; }
     const p = partById(sel.id); if (!p) { pn.innerHTML = ""; return; }
     const q = p.props; let h = `<h4>Selected</h4><div class="tt">${p.type === "led" ? "LED " + p.n : p.type === "ground" ? "Ground" : TYPES[p.type].name + " " + labelOf(p)}</div>`;
     switch (p.type) {
@@ -240,7 +393,7 @@
       case "voltmeter": h += `<div class="sub">Ideal voltmeter: connect its two pins across a part. It draws no current.</div>`; break;
       case "ammeter": h += `<div class="sub">Ideal ammeter: put it in the path of the current. It has no resistance.</div>`; break;
     }
-    h += `<div class="crow2"><button class="cbtn" id="p-rot">${ib("rot")}Rotate</button><button class="cbtn" id="p-del">${ib("del")}Delete</button></div>`;
+    h += `<div id="clive"></div><div class="crow2"><button class="cbtn" id="p-rot">${ib("rot")}Rotate</button><button class="cbtn" id="p-del">${ib("del")}Delete</button></div>`;
     pn.innerHTML = h;
     $("p-rot").onclick = rotateSel; $("p-del").onclick = delSel;
     const num = (id, key, min, max, conv) => {
@@ -257,6 +410,58 @@
   }
   let skipProps = false;
   function renderKeep() { skipProps = true; render(); skipProps = false; }
+
+
+  /* ---------- run / live view ---------- */
+  let raf = 0, t0 = performance.now();
+  function frame(now) {
+    raf = 0; if (!running) return;
+    const t = (now - t0) / 1000;
+    for (const d of dots) {
+      const off = ((t * d.sp) % 24 + 24) % 24;
+      d.cs.forEach((c, k) => {
+        let dist = (k * 24 + off) % (d.n * 24); if (dist > d.len) dist = dist % d.len;
+        let q = 0; while (q < d.cum.length - 2 && dist > d.cum[q + 1]) q++;
+        const a = d.path[q], b = d.path[q + 1], l = d.cum[q + 1] - d.cum[q] || 1, f = Math.min(1, Math.max(0, (dist - d.cum[q]) / l));
+        c.setAttribute("cx", a[0] + (b[0] - a[0]) * f); c.setAttribute("cy", a[1] + (b[1] - a[1]) * f);
+      });
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function setRun(on) {
+    running = on; if (!on) { runState = { burnt: {} }; res = null; }
+    wf = null; document.body.classList.toggle("running", on);
+    const b = $("b-run"); b.classList.toggle("stop", on); b.querySelector("span").textContent = on ? "Stop" : "Run";
+    $("b-reset").hidden = !on; render();
+    if (on && !raf) raf = requestAnimationFrame(frame);
+  }
+  function updateLive() {
+    const wl = $("cwl"); if (wl) { wl.innerHTML = running && res ? res.warn.map((w) => `<div class="cw ${w.t}"><i></i>${w.m}</div>`).join("") : ""; }
+    const box = $("clive"); if (!box) return;
+    if (!running || !res) { box.innerHTML = ""; return; }
+    if (res.short) { box.innerHTML = `<div class="ccard bad">Not solved. Fix the short circuit and the numbers come back.</div>`; return; }
+    if (!res.ok) { box.innerHTML = ""; return; }
+    const row = (k, v) => `<div class="lrow"><span>${k}</span><b>${v}</b></div>`;
+    if (sel && sel.kind === "wire") { box.innerHTML = `<div class="ccard"><small>Live</small>${row("Current", engA(Math.abs(res.wireI[sel.id] || 0)))}</div>`; return; }
+    if (sel && sel.kind === "part") {
+      const p = partById(sel.id), o = res.parts[p.id]; if (!o) { box.innerHTML = ""; return; }
+      let h = "";
+      if (p.type === "voltmeter") h = row("Reading", engV(o.vd));
+      else if (p.type === "ammeter") h = row("Reading", engA(o.i));
+      else {
+        h = row("Voltage across", engV(o.vd)) + row("Current", engA(Math.abs(o.i)));
+        h += row(p.type === "battery" && o.p < 0 ? "Power supplied" : "Power", engW(Math.abs(o.p)));
+        if (p.type === "led") h += row("State", o.burnt ? "Burnt out" : o.on ? "On, " + Math.round(o.bright * 100) + "% bright" : "Off");
+        if (p.type === "bulb") h += row("Glow", o.burnt ? "Blown" : Math.round(o.bright * 100) + "% of rated");
+        if (p.type === "rheo") h += row("Resistance now", fmtR(Math.max(p.props.rmax * p.props.pos, 0.001)));
+      }
+      box.innerHTML = `<div class="ccard"><small>Live</small>${h}</div>`; return;
+    }
+    const rows = S.parts.filter((p) => res.parts[p.id] && p.type !== "voltmeter" && p.type !== "ammeter").map((p) => { const o = res.parts[p.id]; return `<tr class="${p.type === "battery" ? "src" : ""}"><td>${labelOf(p)}</td><td>${engV(o.vd)}</td><td>${engA(Math.abs(o.i))}</td><td>${engW(Math.abs(o.p))}</td></tr>`; }).join("");
+    const kok = res.kcl < 1e-9;
+    box.innerHTML = `<div class="ccard"><small>Live values</small><table class="ctb"><tr><th></th><th>V</th><th>I</th><th>P</th></tr>${rows}</table></div>` +
+      `<div class="ccard"><small>Checks</small><div class="chk ${kok ? "ok" : "no"}">Current law: what flows in equals what flows out at all ${res.nodes + 1} nodes (error under 1 nA).</div><div class="chk ${Math.abs(res.sup - res.used) < 1e-6 * Math.max(1, res.sup) ? "ok" : "no"}">Energy: sources supply ${engW(res.sup)}, parts use ${engW(res.used)}.</div></div>`;
+  }
 
   /* ---------- actions ---------- */
   function addPart(type, x, y) {
@@ -300,6 +505,12 @@
       if (t) addWire(from, [t[0], t[1]]); else render();
       e.preventDefault(); return;
     }
+    if (running) {
+      const pe = e.target.closest && e.target.closest("[data-part]"), we = e.target.closest && e.target.closest("[data-wire]");
+      if (pe) { const p = partById(+pe.dataset.part); sel = { kind: "part", id: p.id }; if (p.type === "switch") { p.props.closed = !p.props.closed; commit(); } render(); e.preventDefault(); return; }
+      if (we) { sel = { kind: "wire", id: +we.dataset.wire }; render(); e.preventDefault(); return; }
+      sel = null; pan = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }; svg.setPointerCapture(e.pointerId); render(); return;
+    }
     if (pinEl) {
       const [pid, i] = pinEl.dataset.pin.split(",").map(Number); wf = { pid, i, click: false, moved: false, px: wx, py: wy, sx: e.clientX, sy: e.clientY };
       svg.setPointerCapture(e.pointerId); e.preventDefault(); render(); return;
@@ -332,7 +543,7 @@
     if (drag) { if (drag.moved) commit(); drag = null; }
     pan = null;
   });
-  svg.addEventListener("dblclick", (e) => { const pe = e.target.closest && e.target.closest("[data-part]"); if (pe) { const p = partById(+pe.dataset.part); if (p && p.type === "switch") { p.props.closed = !p.props.closed; commit(); render(); } } });
+  svg.addEventListener("dblclick", (e) => { if (running) return; const pe = e.target.closest && e.target.closest("[data-part]"); if (pe) { const p = partById(+pe.dataset.part); if (p && p.type === "switch") { p.props.closed = !p.props.closed; commit(); render(); } } });
   svg.addEventListener("wheel", (e) => {
     e.preventDefault(); const r = svg.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
     const k = Math.min(2.5, Math.max(0.35, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
@@ -344,6 +555,7 @@
   document.addEventListener("keydown", (e) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ""))) return;
     const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+    if (running) { if (k === "escape") { sel = null; render(); } else if (k === "0") fit(); else if (!c && k === "s" && sel && sel.kind === "part") { const p = partById(sel.id); if (p.type === "switch") { p.props.closed = !p.props.closed; commit(); render(); } } return; }
     if (c && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if (c && k === "y") { e.preventDefault(); redo(); }
     else if (k === "delete" || k === "backspace") { e.preventDefault(); delSel(); }
@@ -375,6 +587,7 @@
       });
       it.addEventListener("pointerup", (e) => {
         if (!st) return; const type = it.dataset.type;
+        if (running) { if (ghost) ghost.remove(); st = null; ghost = null; return; }
         if (ghost) { ghost.remove(); const r = svg.getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const [wx, wy] = toWorld(e); addPart(type, wx, wy); } }
         else { const [x, y] = freeSpot(); addPart(type, x, y); }
         st = null; ghost = null;
@@ -384,6 +597,7 @@
 
   /* ---------- start ---------- */
   buildBar(); buildPalette();
+  $("b-run").onclick = () => setRun(!running); $("b-reset").onclick = () => { runState = { burnt: {} }; render(); };
   $("b-clear").onclick = () => { if (!S.parts.length || confirm("Remove everything from the grid?")) { S = { parts: [], wires: [], nextId: 1 }; sel = null; wf = null; commit(); render(); } };
   try { const d = localStorage.getItem(DRAFT); if (d) { const j = JSON.parse(d); if (j && Array.isArray(j.parts) && Array.isArray(j.wires)) S = j; } } catch (e) {}
   const r0 = svg.getBoundingClientRect(); view = { x: r0.width / 2, y: r0.height / 2, k: 1 };
@@ -391,5 +605,5 @@
   if (S.parts.length) { fit(); } else render();
   window.addEventListener("resize", () => render());
   if (window.innerWidth < 900) { $("cwarn").hidden = false; $("cwarn-x").onclick = () => ($("cwarn").hidden = true); }
-  window.__cs = { get state() { return S; }, addPart, addWire, fit, TYPES };
+  window.__cs = { get state() { return S; }, get res() { return res; }, setRun, solve: () => { const r = running; running = true; const o = solve(); running = r; return o; }, addPart, addWire, fit, TYPES };
 })();
